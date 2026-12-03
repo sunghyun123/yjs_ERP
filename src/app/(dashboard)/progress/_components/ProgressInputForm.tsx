@@ -15,6 +15,7 @@ import { useComboboxKeyboard } from '@/hooks/useComboboxKeyboard'
 import type { 수주목록항목, 공사이력행 } from '../_types'
 import { PerformanceInput } from './성과Input'
 import { calc입력기준금액 } from '../_lib/percent'
+import { 수주변경안내 } from '../_lib/수주변경안내'
 import { 준공Badge } from './준공Badge'
 import { HistoryEditSheet, type 이력레코드 } from './이력수정Sheet'
 import { SelectedHistoryList } from './선택공사이력목록'
@@ -208,6 +209,9 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
   // 이름은 하도적용금액 그대로 둔다: 경고·Δ%·달성률이 전부 이 값에서 파생되므로 여기 한 곳만 바꾸면 된다.
   const 입력기준 = 선택수주 ? calc입력기준금액(선택수주) : null
   const 하도적용금액 = 입력기준?.금액 ?? null
+  // 수주금액이 바뀐 뒤 아직 입력이 없으면 안내 한 줄(과거 이력은 재조정 안 함 — 다음 % 입력이 차액을 흡수).
+  // 로딩 중엔 이력목록이 비어 있어 '이력 없음'으로 읽히므로 판정하지 않는다.
+  const 변경안내 = 선택수주 && !로딩중 ? 수주변경안내(선택수주, 최근작업일자, 누계성과금액) : null
 
   // 수정/삭제 후 이력만 다시 가져온다. handle공사선택은 담당공무까지 리셋하므로 재사용하지 않고 분리.
   const reload이력목록 = async () => {
@@ -374,6 +378,13 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
             onChange={handle공사선택}
           />
         </div>
+
+        {변경안내 && (
+          <div className="bg-blue-50 border border-blue-200 text-blue-800 rounded-lg px-4 py-3 text-sm">
+            <span className="font-semibold">수주금액이 변경되었습니다 ({변경안내.변경일.slice(5)}).</span>{' '}
+            앞으로 공정률(%)을 입력하면 변경된 금액 기준으로 반영됩니다.
+          </div>
+        )}
 
         {선택수주Id != null && (
           <div className="bg-gray-50 border border-gray-200 rounded-lg px-4 py-3">
