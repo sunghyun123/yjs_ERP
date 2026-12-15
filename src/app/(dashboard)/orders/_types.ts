@@ -1,6 +1,7 @@
 import type { 수주Row, 거래처Row, 기성Row } from '@/types/database'
 
-export type 공무담당자목록항목 = { id: number; 이름: string }
+/** 퇴사일: 선택지에서 퇴사자를 가리는 데만 쓴다(_lib/퇴사.ts). 없으면 재직 */
+export type 공무담당자목록항목 = { id: number; 이름: string; 퇴사일?: string | null }
 
 export type 기성항목 = Pick<기성Row, 'id' | '차수' | '기성일' | '기성액_공급가' | '작업내용' | '담당공무_id'>
 

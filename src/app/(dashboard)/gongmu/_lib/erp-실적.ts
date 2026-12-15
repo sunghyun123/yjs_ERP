@@ -12,8 +12,10 @@
 import { 월요일Of, 주목록기간, type 주정보 } from './주차'
 // type 만 가져온다 — monthly-split.ts 가 이 파일의 천원()을 쓰므로 값으로 가져오면 순환 import 가 된다
 import type { 월정산내역Row } from '../../_lib/monthly-split'
+import { 재직중, 표시이름 } from '../../_lib/퇴사'
 
-export type 담당자 = { id: number; 이름: string }
+/** 퇴사일: 이 달 이후 빈 카드를 숨기는 데만 쓴다. 기록의 귀속(묶음찾기)은 퇴사와 무관하다 */
+export type 담당자 = { id: number; 이름: string; 퇴사일?: string | null }
 
 export type 원이력행 = {
   id: number
@@ -38,6 +40,8 @@ export type 담당묶음 = {
   종류: '담당' | '삭제됨' | '미지정'
   담당공무_id: number | null
   이름: string
+  /** 이 달 기준 이미 퇴사한 담당 — 그런데도 이 달 행이 걸려 있어 카드가 남은 경우다(행이 없으면 카드째 숨김) */
+  퇴사: boolean
   선택주천원: number
   월누적천원: number
   건수: number
@@ -68,9 +72,9 @@ export function 삭제된담당자이름(담당공무_id: number): string {
   return `삭제된 담당자 #${담당공무_id}`
 }
 
-function 빈묶음(key: string, 종류: 담당묶음['종류'], 담당공무_id: number | null, 이름: string): 담당묶음 {
+function 빈묶음(key: string, 종류: 담당묶음['종류'], 담당공무_id: number | null, 이름: string, 퇴사 = false): 담당묶음 {
   return {
-    key, 종류, 담당공무_id, 이름, 선택주천원: 0, 월누적천원: 0, 건수: 0, 행: [],
+    key, 종류, 담당공무_id, 이름, 퇴사, 선택주천원: 0, 월누적천원: 0, 건수: 0, 행: [],
     정산: { 선택주천원: 0, 월누적천원: 0, 건수: 0, 행: [] },
   }
 }
@@ -84,13 +88,15 @@ export function build담당자별실적(
   정산행들: 월정산내역Row[] = [],
 ): 담당자별실적 {
   const { from, to } = 주기준기간(주목록)
+  const 기준월 = from.slice(0, 7) // 주 목록은 그 달 1일~말일을 덮는다(주차.ts 테스트로 고정)
   const 대상: 실적행[] = 행들
     .filter((r) => r.작업일자 >= from && r.작업일자 < to)
     .map((r) => ({ ...r, 천원: 천원(r.성과금액), 월요일: 월요일Of(r.작업일자) }))
     .sort((a, b) => a.작업일자.localeCompare(b.작업일자) || a.id - b.id)
 
   const 담당 = new Map<number, 담당묶음>(
-    담당자목록.map((d) => [d.id, 빈묶음(`p${d.id}`, '담당', d.id, d.이름)]),
+    // 퇴사자도 목록에 넣는다 — 빼면 그 사람에게 걸린 행이 '삭제된 담당자'로 간다. 숨김은 아래에서 행 수를 보고 정한다
+    담당자목록.map((d) => [d.id, 빈묶음(`p${d.id}`, '담당', d.id, 표시이름(d, 기준월), !재직중(d, 기준월))]),
   )
   const 삭제됨 = new Map<number, 담당묶음>()
   const 미지정 = 빈묶음('none', '미지정', null, '미지정')
@@ -125,7 +131,9 @@ export function build담당자별실적(
     if (r.월요일 === 선택월요일) c.선택주천원 += r.금액천원
   }
 
-  const 묶음 = [...담당.values(), ...[...삭제됨.values()].sort((a, b) => a.담당공무_id! - b.담당공무_id!), 미지정]
+  // 퇴사 후 달의 빈 카드만 숨긴다. 행이 남아 있으면 '(퇴사)' 이름표로 보여 귀속을 드러낸다(지난 기록은 그대로 보여야 한다)
+  const 보일담당 = [...담당.values()].filter((g) => !g.퇴사 || g.건수 > 0 || g.정산.건수 > 0)
+  const 묶음 = [...보일담당, ...[...삭제됨.values()].sort((a, b) => a.담당공무_id! - b.담당공무_id!), 미지정]
   return {
     묶음,
     // 시공 합계 — 검산식의 재료. 정산은 아래 따로

@@ -17,13 +17,14 @@ import { PerformanceInput } from './성과Input'
 import { calc입력기준금액 } from '../_lib/percent'
 import { 수주변경안내 } from '../_lib/수주변경안내'
 import { 준공Badge } from './준공Badge'
+import { 담당자선택지, 표시이름, type 퇴사판정대상 } from '../../_lib/퇴사'
 import { HistoryEditSheet, type 이력레코드 } from './이력수정Sheet'
 import { SelectedHistoryList } from './선택공사이력목록'
 import { useWorkspaceSlice } from '../../_components/WorkspaceProvider'
 
 type Props = {
   수주목록: 수주목록항목[]
-  공무담당자목록: { id: number; 이름: string }[]
+  공무담당자목록: 퇴사판정대상[]
   default수주Id?: number | null
   default날짜?: string | null
 }
@@ -454,8 +455,9 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
             onChange={(e) => set담당공무Id(e.target.value ? Number(e.target.value) : null)}
           >
             <option value="">선택 안함</option>
-            {공무담당자목록.map((g) => (
-              <option key={g.id} value={g.id}>{g.이름}</option>
+            {/* 기준은 오늘이 아니라 작업일자의 달 — 12월에 11월치를 뒤늦게 넣을 때 11월 퇴사자를 고를 수 있어야 한다 */}
+            {담당자선택지(공무담당자목록, 작업일자.slice(0, 7), 담당공무Id).map((g) => (
+              <option key={g.id} value={g.id}>{표시이름(g, 작업일자.slice(0, 7))}</option>
             ))}
           </select>
         </div>

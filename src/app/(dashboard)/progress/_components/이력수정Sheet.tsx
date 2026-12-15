@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { Loader2, Save, Trash2 } from 'lucide-react'
 import type { 공사이력행 } from '../_types'
 import { PerformanceInput } from './성과Input'
+import { 담당자선택지, 표시이름, type 퇴사판정대상 } from '../../_lib/퇴사'
 import { 직전누계, calc입력기준금액 } from '../_lib/percent'
 import { delete공사이력, update공사이력, 저장실패메시지 } from '../_lib/update-공사이력'
 
@@ -33,7 +34,7 @@ export function HistoryEditSheet({
   row: 공사이력행 | null
   records: 이력레코드[]          // 그 공사 전체 이력(직전누계 계산용). 호출부가 준비해 넘긴다.
   loading: boolean               // records 불러오는 중이면 % 입력 자리에 스피너
-  공무담당자목록: { id: number; 이름: string }[]
+  공무담당자목록: 퇴사판정대상[]
   onSaved: () => void            // 저장 성공 → 호출부가 재조회/닫기
   onDeleted: () => void          // 삭제 성공 → 호출부가 재조회/닫기
   showToast: (ok: boolean, msg: string) => void
@@ -73,6 +74,10 @@ export function HistoryEditSheet({
   // 안 보여주면 select가 "미지정"처럼 보이는데 저장은 옛 id를 그대로 보내 화면과 저장값이 어긋난다.
   const 목록에없는담당 =
     edit담당공무Id != null && !공무담당자목록.some((g) => g.id === edit담당공무Id) ? edit담당공무Id : null
+
+  // 퇴사자는 작업일자 달 기준으로 새 선택지에서 빠진다. 이 행에 이미 걸린 퇴사자는 '(퇴사)'로 남는다
+  const 담당기준월 = editDate.slice(0, 7)
+  const 담당선택지 = 담당자선택지(공무담당자목록, 담당기준월, edit담당공무Id)
 
   const handleSave = async () => {
     if (!row) return
@@ -146,8 +151,8 @@ export function HistoryEditSheet({
               {목록에없는담당 != null && (
                 <option value={목록에없는담당}>삭제된 담당자 #{목록에없는담당}</option>
               )}
-              {공무담당자목록.map((g) => (
-                <option key={g.id} value={g.id}>{g.이름}</option>
+              {담당선택지.map((g) => (
+                <option key={g.id} value={g.id}>{표시이름(g, 담당기준월)}</option>
               ))}
             </select>
           </div>

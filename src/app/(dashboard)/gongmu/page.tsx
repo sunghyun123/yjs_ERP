@@ -34,7 +34,8 @@ async function load(
   try {
     const supabase = await createClient()
     const [담당결과, 이력, 기성전체, 수주목록] = await Promise.all([
-      supabase.from('공무담당자').select('id, 이름').order('id'),
+      // '*': 퇴사일까지 받는다(빈 카드 숨김용). 마이그레이션 전이면 칸이 없어 전원 재직으로 본다
+      supabase.from('공무담당자').select('*').order('id'),
       // 1000행에서 조용히 잘리지 않게 페이지 단위로 끝까지 받는다(.order 필수)
       fetchAllRows<조회행>('공사이력', (from, to) =>
         supabase
