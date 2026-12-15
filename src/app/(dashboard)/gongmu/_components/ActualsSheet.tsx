@@ -12,6 +12,7 @@ import {
 } from '../_lib/일괄지정'
 import type { 연월, 주정보 } from '../_lib/주차'
 import { BulkAssignPanel } from './BulkAssignPanel'
+import { 담당자선택지 } from '../../_lib/퇴사'
 
 const 천원표기 = (n: number) => `${n.toLocaleString('ko-KR')}천원`
 const md = (ymd: string) => `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8, 10))}`
@@ -52,7 +53,7 @@ export function ActualsSheet({
               <BulkAssignPanel
                 제목="시공 — 담당 미지정 공사"
                 항목들={시공미지정공사목록(묶음.행)}
-                담당자목록={담당자목록}
+                담당자목록={담당자선택지(담당자목록, 월)}
                 지정={시공담당지정}
                 되돌리기={시공담당되돌리기}
                 단위="행"
@@ -61,7 +62,7 @@ export function ActualsSheet({
                 제목="정산 (계산서) — 정산 담당 미지정 공사"
                 안내="정산 담당은 공사마다 하나라, 지정하면 이 공사의 모든 달 정산(앞으로의 기성 포함)에 적용됩니다."
                 항목들={정산미지정공사목록(묶음.정산.행)}
-                담당자목록={담당자목록}
+                담당자목록={담당자선택지(담당자목록, 월)}
                 지정={정산담당지정}
                 되돌리기={정산담당되돌리기}
                 단위={null}

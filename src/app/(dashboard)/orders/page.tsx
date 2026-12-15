@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
-import type { 수주행, 거래처목록항목 } from './_types'
+import type { 수주행, 거래처목록항목, 공무담당자목록항목 } from './_types'
 import { OrdersTable } from './_components/OrdersTable'
 
 export default async function 수주대장Page() {
@@ -27,7 +27,8 @@ export default async function 수주대장Page() {
       .order('거래처명'),
     supabase
       .from('공무담당자')
-      .select('id, 이름')
+      // '*': 퇴사일까지 받는다. 마이그레이션 전이면 칸이 없어 undefined → 전원 재직으로 본다(_lib/퇴사.ts)
+      .select('*')
       .order('이름'),
     supabase
       .from('공사현장')
@@ -52,7 +53,7 @@ export default async function 수주대장Page() {
     이력건수: 공사이력?.[0]?.count ?? 0,
   }))
   const 거래처목록 = (거래처data ?? []) as unknown as 거래처목록항목[]
-  const 공무담당자목록 = (공무담당자raw ?? []) as unknown as { id: number; 이름: string }[]
+  const 공무담당자목록 = (공무담당자raw ?? []) as unknown as 공무담당자목록항목[]
   const 공사현장목록 = ((공사현장raw ?? []) as unknown as { 현장명: string }[]).map((r) => r.현장명)
 
   return (

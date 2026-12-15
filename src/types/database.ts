@@ -480,9 +480,9 @@ export type Database = {
         Relationships: []
       }
       공무담당자: {
-        Row: { id: number; 이름: string; 생성일: string }
-        Insert: { id?: number; 이름: string; 생성일?: string }
-        Update: { id?: number; 이름?: string; 생성일?: string }
+        Row: { id: number; 이름: string; 생성일: string; 퇴사일: string | null }
+        Insert: { id?: number; 이름: string; 생성일?: string; 퇴사일?: string | null }
+        Update: { id?: number; 이름?: string; 생성일?: string; 퇴사일?: string | null }
         Relationships: []
       }
       audit_log: {

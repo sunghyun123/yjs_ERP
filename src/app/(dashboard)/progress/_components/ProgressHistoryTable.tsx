@@ -10,8 +10,9 @@ import { formatKRW } from '@/lib/format'
 import type { 공사이력행 } from '../_types'
 import { HistoryEditSheet, type 이력레코드 } from './이력수정Sheet'
 import { 준공Badge } from './준공Badge'
+import type { 퇴사판정대상 } from '../../_lib/퇴사'
 
-type Props = { date_from: string; date_to: string; 공무담당자목록: { id: number; 이름: string }[] }
+type Props = { date_from: string; date_to: string; 공무담당자목록: 퇴사판정대상[] }
 
 export function ProgressHistoryTable({ date_from: initFrom, date_to: initTo, 공무담당자목록 }: Props) {
   const [dateFrom, setDateFrom] = useState(initFrom)

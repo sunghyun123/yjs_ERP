@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import type { 수주목록항목 } from './_types'
+import type { 퇴사판정대상 } from '../_lib/퇴사'
 import { ProgressInputForm } from './_components/ProgressInputForm'
 import { ProgressHistoryTable } from './_components/ProgressHistoryTable'
 import Link from 'next/link'
@@ -42,13 +43,14 @@ export default async function Page({
       .order('지중no', { ascending: true }),
     supabase
       .from('공무담당자')
-      .select('id, 이름')
+      // '*': 퇴사일까지 받는다. 마이그레이션 전이면 칸이 없어 undefined → 전원 재직으로 본다(_lib/퇴사.ts)
+      .select('*')
       .order('이름'),
   ])
   // ⚠️ 캐스트라 select에서 칸이 빠져도 tsc가 못 잡는다 — 준공일·준공액_공급가가 빠지면 % 기준이 조용히 수주금액으로 돌아간다(PR-D)
   //    수주금액_변경시각이 빠지면 undefined → 수주변경안내가 '변경 없음'으로 읽어 안내가 에러 없이 안 뜬다
   const 수주목록 = (수주결과.data ?? []) as unknown as 수주목록항목[]
-  const 공무담당자목록 = (공무담당자결과.data ?? []) as unknown as { id: number; 이름: string }[]
+  const 공무담당자목록 = (공무담당자결과.data ?? []) as unknown as 퇴사판정대상[]
 
   // 담당자 목록이 비면 수정 시트가 담당이 지정된 모든 행을 "삭제된 담당자 #id"로 표시한다(저장값은 맞지만 문구가 틀림).
   // RLS에 막혀도 에러 없이 빈 배열이 오므로 0명도 실패로 본다. 입력은 막지 않고 경고만 띄운다.
