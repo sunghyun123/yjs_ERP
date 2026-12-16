@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label'
 import { Loader2, Save, Trash2 } from 'lucide-react'
 import type { 공사이력행 } from '../_types'
 import { PerformanceInput } from './성과Input'
-import { 담당자선택지, 표시이름, type 퇴사판정대상 } from '../../_lib/퇴사'
+import { 담당자선택지, 재직중, 표시이름, type 퇴사판정대상 } from '../../_lib/퇴사'
 import { 직전누계, calc입력기준금액 } from '../_lib/percent'
 import { delete공사이력, update공사이력, 저장실패메시지 } from '../_lib/update-공사이력'
 
@@ -75,7 +75,7 @@ export function HistoryEditSheet({
   const 목록에없는담당 =
     edit담당공무Id != null && !공무담당자목록.some((g) => g.id === edit담당공무Id) ? edit담당공무Id : null
 
-  // 퇴사자는 작업일자 달 기준으로 새 선택지에서 빠진다. 이 행에 이미 걸린 퇴사자는 '(퇴사)'로 남는다
+  // 퇴사자는 작업일자 달 기준으로 새 선택지에서 빠진다. 이 행에 이미 걸린 퇴사자는 닫힌 칸에만 '(퇴사)'로 보이고 펼친 목록에서는 숨는다(hidden)
   const 담당기준월 = editDate.slice(0, 7)
   const 담당선택지 = 담당자선택지(공무담당자목록, 담당기준월, edit담당공무Id)
 
@@ -152,7 +152,7 @@ export function HistoryEditSheet({
                 <option value={목록에없는담당}>삭제된 담당자 #{목록에없는담당}</option>
               )}
               {담당선택지.map((g) => (
-                <option key={g.id} value={g.id}>{표시이름(g, 담당기준월)}</option>
+                <option key={g.id} value={g.id} hidden={!재직중(g, 담당기준월)}>{표시이름(g, 담당기준월)}</option>
               ))}
             </select>
           </div>

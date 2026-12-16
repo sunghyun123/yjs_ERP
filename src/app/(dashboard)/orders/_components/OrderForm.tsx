@@ -25,7 +25,7 @@ import { SearchableSelect } from './SearchableSelect'
 import type { 수주행, 거래처목록항목, 기성항목, 공무담당자목록항목 } from '../_types'
 import { calc달성율 } from '../_lib/completion'
 import { todayKST } from '@/lib/kst'
-import { 담당자선택지, 표시이름 } from '../../_lib/퇴사'
+import { 담당자선택지, 재직중, 표시이름 } from '../../_lib/퇴사'
 
 // ── 옵션 목록 ──────────────────────────────────────────────────────────────
 const 공사구분옵션 = ['총가', '단가', '민수', '관급']
@@ -761,9 +761,9 @@ export function OrderForm({ mode, row, 거래처목록, 공무담당자목록, �
                         onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)}
                       >
                         <option value="">선택 안함</option>
-                        {/* 퇴사자는 새 선택지에서 빠지고, 이 공사에 이미 걸린 퇴사자는 '(퇴사)'로 남는다 */}
+                        {/* 퇴사자는 새 선택지에서 빠지고, 이미 걸린 퇴사자는 닫힌 칸에만 '(퇴사)'로 보이고 펼친 목록에서는 숨는다(hidden) */}
                         {담당자선택지(공무담당자목록, 이번달, field.value).map((g) => (
-                          <option key={g.id} value={g.id}>{표시이름(g, 이번달)}</option>
+                          <option key={g.id} value={g.id} hidden={!재직중(g, 이번달)}>{표시이름(g, 이번달)}</option>
                         ))}
                       </select>
                     )}
@@ -782,9 +782,9 @@ export function OrderForm({ mode, row, 거래처목록, 공무담당자목록, �
                         onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)}
                       >
                         <option value="">선택 안함</option>
-                        {/* 퇴사자는 새 선택지에서 빠지고, 이 공사에 이미 걸린 퇴사자는 '(퇴사)'로 남는다 */}
+                        {/* 퇴사자는 새 선택지에서 빠지고, 이미 걸린 퇴사자는 닫힌 칸에만 '(퇴사)'로 보이고 펼친 목록에서는 숨는다(hidden) */}
                         {담당자선택지(공무담당자목록, 이번달, field.value).map((g) => (
-                          <option key={g.id} value={g.id}>{표시이름(g, 이번달)}</option>
+                          <option key={g.id} value={g.id} hidden={!재직중(g, 이번달)}>{표시이름(g, 이번달)}</option>
                         ))}
                       </select>
                     )}

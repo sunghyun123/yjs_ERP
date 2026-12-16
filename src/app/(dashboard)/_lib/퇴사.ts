@@ -28,8 +28,18 @@ export function 표시이름(d: 퇴사판정대상, 기준월: string): string {
 
 /**
  * 드롭다운 선택지: 기준월에 재직 중인 사람 + 지금 이 칸에 걸려 있는 사람(퇴사자여도).
- * 현재 값을 빼면 select가 '선택 안함'처럼 보이는데 저장은 옛 id를 보내 화면과 저장값이 어긋난다.
+ * 걸려 있는 퇴사자는 그리는 쪽에서 `<option hidden>`으로 — 닫힌 칸엔 이름이 보이고 펼친 목록엔 안 나온다.
+ * 배열에서 아예 빼면 안 된다: 현재 값을 빼면 select가 '선택 안함'처럼 보이는데 저장은 옛 id를 보내 화면과 저장값이 어긋난다.
  */
 export function 담당자선택지<T extends 퇴사판정대상>(목록: T[], 기준월: string, 현재값?: number | null): T[] {
   return 목록.filter((d) => 재직중(d, 기준월) || d.id === 현재값)
+}
+
+/**
+ * 새 기록에 쓸 담당: 기준월에 이미 퇴사한 사람이면 null(미지정). 수주 담당이 자동으로 채워질 때 쓴다.
+ * 목록에 없는 id는 그대로 둔다 — 목록 조회가 실패했을 때 멀쩡한 담당까지 지우지 않으려는 것.
+ */
+export function 새기록담당(목록: 퇴사판정대상[], 기준월: string, id: number | null): number | null {
+  const d = 목록.find((g) => g.id === id)
+  return d && !재직중(d, 기준월) ? null : id
 }
