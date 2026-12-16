@@ -17,7 +17,7 @@ import { PerformanceInput } from './성과Input'
 import { calc입력기준금액 } from '../_lib/percent'
 import { 수주변경안내 } from '../_lib/수주변경안내'
 import { 준공Badge } from './준공Badge'
-import { 담당자선택지, 표시이름, type 퇴사판정대상 } from '../../_lib/퇴사'
+import { 담당자선택지, 새기록담당, type 퇴사판정대상 } from '../../_lib/퇴사'
 import { HistoryEditSheet, type 이력레코드 } from './이력수정Sheet'
 import { SelectedHistoryList } from './선택공사이력목록'
 import { useWorkspaceSlice } from '../../_components/WorkspaceProvider'
@@ -188,7 +188,11 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
     [이력목록],
   )
   const [작업내용, set작업내용] = useState('')
-  const [담당공무Id, set담당공무Id] = useState<number | null>(null)
+  const [선택담당Id, set담당공무Id] = useState<number | null>(null)
+  // 화면·저장에 쓰는 담당. 작업월에 이미 퇴사한 사람이면 비운다 — 수주 담당이 자동으로 채워져 퇴사자 앞으로 새 실적이 쌓이는 것을 막는다.
+  // state를 지우지 않고 파생시켜, 작업일자를 퇴사 전 달로 바꾸면 담당이 다시 나타난다.
+  const 작업월 = 작업일자.slice(0, 7)
+  const 담당공무Id = 새기록담당(공무담당자목록, 작업월, 선택담당Id)
   // 선택은 됐는데 그 수주의 데이터가 아직 안 왔다 = 로딩 중. state 저장 대신 매 렌더 파생(④와 같은 꼬리표 패턴)
   const 로딩중 = 선택수주Id != null && 조회된수주Id !== 선택수주Id
   const [저장중, set저장중] = useState(false)
@@ -272,6 +276,7 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
     set선택수주Id(id)
     set성과금액(null)
     set이력목록([])
+    set담당공무Id(null) // 담당 없는 공사로 바꾸면 아래 조회가 값을 안 채운다 — 앞 공사 담당이 남아 그 사람 몫으로 저장되는 것을 막는다
     set조회된수주Id(null) // 같은 수주 재선택이어도 꼬리표를 떼서 로딩중이 켜지게
     if (id == null) return
     load수주데이터(id)
@@ -456,8 +461,8 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
           >
             <option value="">선택 안함</option>
             {/* 기준은 오늘이 아니라 작업일자의 달 — 12월에 11월치를 뒤늦게 넣을 때 11월 퇴사자를 고를 수 있어야 한다 */}
-            {담당자선택지(공무담당자목록, 작업일자.slice(0, 7), 담당공무Id).map((g) => (
-              <option key={g.id} value={g.id}>{표시이름(g, 작업일자.slice(0, 7))}</option>
+            {담당자선택지(공무담당자목록, 작업월).map((g) => (
+              <option key={g.id} value={g.id}>{g.이름}</option>
             ))}
           </select>
         </div>
