@@ -113,11 +113,17 @@ type 통보서응답 = {
 }
 
 // 카드 본문 (호출부가 key={수주Id}로 감싼다 → 공사가 바뀌면 상태가 통째로 새로 시작한다)
-export function ConstructionCardBody({ 수주Id, showToast }: { 수주Id: number; showToast: (ok: boolean, msg: string) => void }) {
+// 이력버전: 옆 입력 폼이 공사이력을 저장·수정할 때마다 바뀌는 값. 바뀌면 카드를 다시 읽어 공사시행 목록을 맞춘다.
+export function ConstructionCardBody({
+  수주Id, showToast, 이력버전,
+}: { 수주Id: number; showToast: (ok: boolean, msg: string) => void; 이력버전?: unknown }) {
   const [결과, set결과] = useState<불러오기결과 | null>(null)
   const [다시읽기, set다시읽기] = useState(0)
 
-  const [편집, set편집] = useState(false)
+  // 수정을 시작한 순간의 카드·수주·공사시행. 편집 중에 이력버전 때문에 다시 읽어도 저장은 이 사본과 비교한다 —
+  // 다시 읽은 수정일로 비교하면 그 사이 남이 고친 카드를 '충돌 없음'으로 보고 덮어쓴다(동시 수정 검사가 조용히 꺼짐).
+  const [편집원본, set편집원본] = useState<카드자료 | null>(null)
+  const 편집 = 편집원본 != null
   const [글, set글] = useState<카드글>(빈글)
   const [담당, set담당] = useState<수주담당>({ 감독자: null, 관리자: null, 관리자_연락처: null })
   const [작업내용, set작업내용] = useState<Record<number, string>>({})
@@ -132,14 +138,15 @@ export function ConstructionCardBody({ 수주Id, showToast }: { 수주Id: number
     // setState는 응답 콜백에서만 — 동기 setState 아님
     불러오기(수주Id).then((r) => { if (alive) set결과(r) })
     return () => { alive = false }
-  }, [수주Id, 다시읽기])
+  }, [수주Id, 다시읽기, 이력버전])
 
   if (결과 == null) {
     return <div className="flex items-center gap-2 text-sm text-gray-400 py-8 justify-center"><Loader2 className="size-4 animate-spin" />카드 불러오는 중...</div>
   }
   if (!결과.ok) return <p className="text-sm text-red-600 py-6">{결과.msg}</p>
 
-  const { 수주, 카드, 시공 } = 결과.자료
+  // 편집 중에는 수정을 시작한 순간의 사본을 그린다(입력칸과 저장 비교 대상이 어긋나지 않게)
+  const { 수주, 카드, 시공 } = 편집원본 ?? 결과.자료
   const 영전사금액 = calc하도적용금액(수주.수주금액_공급가, 수주.보험료율, 수주.하도전용율)
 
   const 편집시작 = () => {
@@ -147,7 +154,7 @@ export function ConstructionCardBody({ 수주Id, showToast }: { 수주Id: number
     set담당(담당값(수주))
     set작업내용(Object.fromEntries(시공.map((r) => [r.id, r.작업내용 ?? ''])))
     set통보서(null)
-    set편집(true)
+    set편집원본(결과.자료)
   }
 
   const 저장 = async () => {
@@ -165,7 +172,7 @@ export function ConstructionCardBody({ 수주Id, showToast }: { 수주Id: number
     set저장중(false)
     if (!r.ok) { showToast(false, 저장실패메시지(r)); return }
     showToast(true, '카드를 저장했습니다.')
-    set편집(false)
+    set편집원본(null)
     set다시읽기((n) => n + 1)
   }
 
@@ -221,7 +228,7 @@ export function ConstructionCardBody({ 수주Id, showToast }: { 수주Id: number
             <Button size="sm" className="h-8" onClick={저장} disabled={저장중}>
               {저장중 ? <Loader2 className="size-3.5 animate-spin mr-1" /> : <Save className="size-3.5 mr-1" />}저장
             </Button>
-            <Button size="sm" variant="outline" className="h-8" onClick={() => set편집(false)} disabled={저장중}>
+            <Button size="sm" variant="outline" className="h-8" onClick={() => set편집원본(null)} disabled={저장중}>
               <X className="size-3.5 mr-1" />취소
             </Button>
           </>
@@ -349,40 +356,42 @@ export function ConstructionCardBody({ 수주Id, showToast }: { 수주Id: number
   )
 }
 
-/** 넓은 화면(≥1024px) 여부. 넓으면 목록 옆 고정 패널, 좁으면 시트로 띄운다. */
-export function useWideScreen() {
+/** 화면이 query 이상으로 넓은지. 넓으면 옆 고정 패널, 좁으면 시트로 띄운다. */
+export function useWideScreen(query = '(min-width: 1024px)') {
   const [wide, setWide] = useState(false)
   useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)')
+    const mq = window.matchMedia(query)
     const update = () => setWide(mq.matches)
     update()
     mq.addEventListener('change', update)
     return () => mq.removeEventListener('change', update)
-  }, [])
+  }, [query])
   return wide
 }
 
-/** 목록 옆 고정 패널(넓은 화면) */
+/** 입력 폼 옆 고정 패널(넓은 화면). 선택한 공사를 따라가므로 닫기 버튼은 onClose를 줄 때만 보인다. */
 export function ConstructionCardAside({
-  수주Id, onClose, showToast,
-}: { 수주Id: number; onClose: () => void; showToast: (ok: boolean, msg: string) => void }) {
+  수주Id, onClose, showToast, 이력버전,
+}: { 수주Id: number; onClose?: () => void; showToast: (ok: boolean, msg: string) => void; 이력버전?: unknown }) {
   return (
     <aside className="bg-white rounded-xl shadow-sm p-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] overflow-y-auto">
       <div className="flex items-center mb-3">
         <p className="text-sm font-semibold text-gray-900">공사이력카드</p>
-        <button type="button" onClick={onClose} className="ml-auto text-gray-400 hover:text-gray-700" aria-label="카드 닫기">
-          <X className="size-4" />
-        </button>
+        {onClose && (
+          <button type="button" onClick={onClose} className="ml-auto text-gray-400 hover:text-gray-700" aria-label="카드 닫기">
+            <X className="size-4" />
+          </button>
+        )}
       </div>
-      <ConstructionCardBody key={수주Id} 수주Id={수주Id} showToast={showToast} />
+      <ConstructionCardBody key={수주Id} 수주Id={수주Id} showToast={showToast} 이력버전={이력버전} />
     </aside>
   )
 }
 
 /** 시트(좁은 화면, 입력 탭) */
 export function ConstructionCardSheet({
-  수주Id, onClose, showToast,
-}: { 수주Id: number | null; onClose: () => void; showToast: (ok: boolean, msg: string) => void }) {
+  수주Id, onClose, showToast, 이력버전,
+}: { 수주Id: number | null; onClose: () => void; showToast: (ok: boolean, msg: string) => void; 이력버전?: unknown }) {
   return (
     <Sheet open={수주Id != null} onOpenChange={(open) => { if (!open) onClose() }}>
       <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto">
@@ -391,7 +400,7 @@ export function ConstructionCardSheet({
           <SheetDescription className="sr-only">선택한 공사의 접수·연락처·진행사항·공사시행·향후계획</SheetDescription>
         </SheetHeader>
         <div className="px-4 pb-6">
-          {수주Id != null && <ConstructionCardBody key={수주Id} 수주Id={수주Id} showToast={showToast} />}
+          {수주Id != null && <ConstructionCardBody key={수주Id} 수주Id={수주Id} showToast={showToast} 이력버전={이력버전} />}
         </div>
       </SheetContent>
     </Sheet>
