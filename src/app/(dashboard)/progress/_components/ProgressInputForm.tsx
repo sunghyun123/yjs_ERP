@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Loader2, Save, Search, ChevronDown, X as XIcon, CheckCircle2, AlertCircle } from 'lucide-react'
+import { Loader2, Save, Search, ChevronDown, X as XIcon, CheckCircle2, AlertCircle, IdCard } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatKRW } from '@/lib/format'
 import { todayKST } from '@/lib/kst'
@@ -20,6 +20,7 @@ import { 준공Badge } from './준공Badge'
 import { 담당자선택지, 새기록담당, type 퇴사판정대상 } from '../../_lib/퇴사'
 import { HistoryEditSheet, type 이력레코드 } from './이력수정Sheet'
 import { SelectedHistoryList } from './선택공사이력목록'
+import { ConstructionCardSheet } from './ConstructionCard'
 import { useWorkspaceSlice } from '../../_components/WorkspaceProvider'
 
 type Props = {
@@ -174,6 +175,7 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
   const [작업일자, set작업일자] = useState(() => default날짜 ?? todayKST())
   const [성과금액, set성과금액] = useState<number | null>(null)
   const [editRow, setEditRow] = useState<공사이력행 | null>(null)
+  const [카드열림, set카드열림] = useState(false)
   const [이력목록, set이력목록] = useState<이력레코드[]>([])
   // 지금 화면의 이력목록이 어느 수주 것인지 꼬리표 — 로딩중을 state 저장 없이 렌더 중 파생하기 위함
   const [조회된수주Id, set조회된수주Id] = useState<number | null>(null)
@@ -485,6 +487,13 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
         </Button>
 
         {선택수주Id != null && (
+          <Button type="button" variant="outline" className="w-full h-9 text-sm" onClick={() => set카드열림(true)}>
+            <IdCard className="size-4 mr-2" />
+            공사이력카드 보기
+          </Button>
+        )}
+
+        {선택수주Id != null && (
           <SelectedHistoryList key={선택수주Id} records={이력목록} onRowClick={openRow} />
         )}
       </div>
@@ -543,6 +552,12 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
           </div>
         )}
       </div>
+
+      <ConstructionCardSheet
+        수주Id={카드열림 ? 선택수주Id : null}
+        onClose={() => set카드열림(false)}
+        showToast={showToast}
+      />
 
       <HistoryEditSheet
         open={editRow != null}

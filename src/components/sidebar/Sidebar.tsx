@@ -36,7 +36,6 @@ const navGroups = [
     { href: '/sales', label: '매출손익 현황', icon: TrendingUp },
   ],
   [{ href: '/materials', label: '자재관리', icon: Package }],
-  // 이력 카드 생성은 비활성화(2026-11-26, history-card/_lib/enabled.ts)
   [{ href: '/gongmu', label: '공무', icon: FileText }],
   [{ href: '/assets', label: '영전사 전산 현황', icon: Monitor }],
 ] as const

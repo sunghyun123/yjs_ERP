@@ -10,6 +10,7 @@ import { formatKRW } from '@/lib/format'
 import type { 공사이력행 } from '../_types'
 import { HistoryEditSheet, type 이력레코드 } from './이력수정Sheet'
 import { 준공Badge } from './준공Badge'
+import { ConstructionCardAside, ConstructionCardSheet, useWideScreen } from './ConstructionCard'
 import type { 퇴사판정대상 } from '../../_lib/퇴사'
 
 type Props = { date_from: string; date_to: string; 공무담당자목록: 퇴사판정대상[] }
@@ -27,6 +28,9 @@ export function ProgressHistoryTable({ date_from: initFrom, date_to: initTo, 공
   const [editRecords, setEditRecords] = useState<이력레코드[]>([])
   const [editLoading, setEditLoading] = useState(false)
   const [toast, setToast]           = useState<{ ok: boolean; msg: string } | null>(null)
+  // 공사이력카드: 행을 누르면 그 공사의 카드를 연다(같은 공사의 이력은 같은 카드). 이력 수정은 '수정' 버튼으로.
+  const [card수주Id, setCard수주Id] = useState<number | null>(null)
+  const wide = useWideScreen()
 
   const showToast = (ok: boolean, msg: string) => {
     setToast({ ok, msg })
@@ -133,6 +137,7 @@ export function ProgressHistoryTable({ date_from: initFrom, date_to: initTo, 공
         </span>
       </div>
 
+      <div className={cn(wide && card수주Id != null && 'grid grid-cols-[minmax(0,1fr)_420px] gap-4 items-start')}>
       {/* 테이블 */}
       <div className="bg-white rounded-xl shadow-sm overflow-hidden">
         <table className="w-full border-collapse text-sm">
@@ -157,7 +162,10 @@ export function ProgressHistoryTable({ date_from: initFrom, date_to: initTo, 공
               </tr>
             ) : (
               filteredRows.map((row) => (
-                <tr key={row.id} className="hover:bg-blue-50/50 border-b border-gray-100 last:border-b-0 transition-colors cursor-pointer" onClick={() => openEdit(row)}>
+                <tr key={row.id} className={cn(
+                  'hover:bg-blue-50/50 border-b border-gray-100 last:border-b-0 transition-colors cursor-pointer',
+                  card수주Id === row.수주_id && 'bg-blue-50/70',
+                )} onClick={() => setCard수주Id(row.수주_id)}>
                   <td className="px-4 py-2.5">
                     <p className="font-medium text-sm text-gray-800">
                       {row.수주?.공사명}
@@ -197,6 +205,14 @@ export function ProgressHistoryTable({ date_from: initFrom, date_to: initTo, 공
           )}
         </table>
       </div>
+
+      {wide && card수주Id != null && (
+        <ConstructionCardAside 수주Id={card수주Id} onClose={() => setCard수주Id(null)} showToast={showToast} />
+      )}
+      </div>
+
+      {/* 좁은 화면은 시트로 */}
+      <ConstructionCardSheet 수주Id={wide ? null : card수주Id} onClose={() => setCard수주Id(null)} showToast={showToast} />
 
       {/* 수정 Sheet (공용 컴포넌트) */}
       <HistoryEditSheet
