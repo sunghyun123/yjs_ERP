@@ -1,4 +1,4 @@
-import { 추출JSONSchema, 추출지시 } from '@/app/(dashboard)/history-card/_lib/extract'
+import { 추출JSONSchema, 추출지시 } from './extract'
 
 /** 상류(OpenAI) 실패. 단계명만 담는다 — 응답 원문·PDF 내용은 로그에 남기지 않는다. */
 export class UpstreamError extends Error {

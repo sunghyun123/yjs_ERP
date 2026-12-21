@@ -603,11 +603,22 @@ export type Database = {
         Update: { id?: number; 품목_id?: number; 변화량?: number; 일자?: string; 비고?: string | null; 생성일?: string; 작성자?: string | null }
         Relationships: []
       }
-      이력카드_머리글자: {
-        // 카드 생성 화면의 번호 머리글자 규칙. 요율은 거래처에서 읽는다(여기 두지 않음).
-        Row: { id: number; 머리글자: string; 이름: string; 거래처_id: number | null; 사용: boolean; 정렬: number }
-        Insert: { id?: number; 머리글자: string; 이름: string; 거래처_id?: number | null; 사용?: boolean; 정렬?: number }
-        Update: { id?: number; 머리글자?: string; 이름?: string; 거래처_id?: number | null; 사용?: boolean; 정렬?: number }
+      공사이력카드: {
+        // 수주 1건당 1장. 금액·공사시행·감독자/관리자는 수주·공사이력에서 읽는다(여기 중복 저장 금지).
+        // 수정자·수정일은 DB 트리거가 찍는다 — 앱에서 보내지 않는다.
+        Row: {
+          id: number; 수주_id: number; 시공통보_접수일: string | null; 공사개요: string | null
+          추가연락처: string | null; 진행사항: string | null; 향후계획: string | null
+          생성일: string; 수정일: string; 수정자: string | null
+        }
+        Insert: {
+          id?: number; 수주_id: number; 시공통보_접수일?: string | null; 공사개요?: string | null
+          추가연락처?: string | null; 진행사항?: string | null; 향후계획?: string | null
+        }
+        Update: {
+          시공통보_접수일?: string | null; 공사개요?: string | null
+          추가연락처?: string | null; 진행사항?: string | null; 향후계획?: string | null
+        }
         Relationships: []
       }
     }
@@ -671,7 +682,7 @@ export type 자재_드럼Row     = Database['public']['Tables']['자재_드럼']
 export type 자재_드럼기록Row = Database['public']['Tables']['자재_드럼기록']['Row']
 export type 자재_품목Row     = Database['public']['Tables']['자재_품목']['Row']
 export type 자재_품목기록Row = Database['public']['Tables']['자재_품목기록']['Row']
-export type 이력카드_머리글자Row = Database['public']['Tables']['이력카드_머리글자']['Row']
+export type 공사이력카드Row = Database['public']['Tables']['공사이력카드']['Row']
 export type 자재_드럼Insert     = Database['public']['Tables']['자재_드럼']['Insert']
 export type 자재_드럼기록Insert = Database['public']['Tables']['자재_드럼기록']['Insert']
 export type 자재_품목기록Insert = Database['public']['Tables']['자재_품목기록']['Insert']
