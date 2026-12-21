@@ -20,7 +20,7 @@ import { 준공Badge } from './준공Badge'
 import { 담당자선택지, 새기록담당, type 퇴사판정대상 } from '../../_lib/퇴사'
 import { HistoryEditSheet, type 이력레코드 } from './이력수정Sheet'
 import { SelectedHistoryList } from './선택공사이력목록'
-import { ConstructionCardSheet } from './ConstructionCard'
+import { ConstructionCardAside, ConstructionCardSheet, useWideScreen } from './ConstructionCard'
 import { useWorkspaceSlice } from '../../_components/WorkspaceProvider'
 
 type Props = {
@@ -176,6 +176,9 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
   const [성과금액, set성과금액] = useState<number | null>(null)
   const [editRow, setEditRow] = useState<공사이력행 | null>(null)
   const [카드열림, set카드열림] = useState(false)
+  // 넓은 화면은 폼 오른쪽 빈 공간에 카드를 늘 띄운다(공사를 고르면 바로 보이게). 1440px 미만은 폼이 좁아져 버튼 → 시트.
+  // 폭 계산: 사이드바 230 + 여백 48 + 카드 380 + 간격 24 → 폼에 약 760px이 남아 지금 lg(1024px)일 때와 같은 폭이다.
+  const 카드옆에 = useWideScreen('(min-width: 1440px)')
   const [이력목록, set이력목록] = useState<이력레코드[]>([])
   // 지금 화면의 이력목록이 어느 수주 것인지 꼬리표 — 로딩중을 state 저장 없이 렌더 중 파생하기 위함
   const [조회된수주Id, set조회된수주Id] = useState<number | null>(null)
@@ -366,7 +369,8 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
   }
 
   return (
-    <div className="flex flex-col lg:flex-row gap-0 max-w-4xl">
+    <div className="flex items-start gap-6">
+    <div className="flex flex-col lg:flex-row gap-0 w-full max-w-4xl min-w-0">
       <div className="flex-1 space-y-5 lg:pr-6">
         {toast && (
           <div className={cn(
@@ -486,7 +490,7 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
           저장
         </Button>
 
-        {선택수주Id != null && (
+        {선택수주Id != null && !카드옆에 && (
           <Button type="button" variant="outline" className="w-full h-9 text-sm" onClick={() => set카드열림(true)}>
             <IdCard className="size-4 mr-2" />
             공사이력카드 보기
@@ -554,9 +558,10 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
       </div>
 
       <ConstructionCardSheet
-        수주Id={카드열림 ? 선택수주Id : null}
+        수주Id={카드열림 && !카드옆에 ? 선택수주Id : null}
         onClose={() => set카드열림(false)}
         showToast={showToast}
+        이력버전={이력목록}
       />
 
       <HistoryEditSheet
@@ -570,6 +575,20 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
         onDeleted={() => { setEditRow(null); reload이력목록() }}
         showToast={showToast}
       />
+    </div>
+
+    {/* 넓은 화면: 공사를 고르면 오른쪽에 그 공사의 카드가 바로 뜬다. 공사이력을 저장·수정하면 이력버전이 바뀌어 다시 읽는다 */}
+    {카드옆에 && (
+      <div className="flex-1 min-w-[380px] max-w-xl">
+        {선택수주Id != null ? (
+          <ConstructionCardAside 수주Id={선택수주Id} showToast={showToast} 이력버전={이력목록} />
+        ) : (
+          <div className="rounded-xl border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">
+            공사를 고르면 공사이력카드가 여기에 보입니다.
+          </div>
+        )}
+      </div>
+    )}
     </div>
   )
 }
