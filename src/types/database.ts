@@ -131,7 +131,6 @@ export type Database = {
           수정일: string | null
           공무담당자_id: number | null
           정산담당자_id: number | null
-          수주금액_변경시각: string | null
         }
         Insert: {
           id?: number
@@ -168,7 +167,6 @@ export type Database = {
           수정일?: string | null
           공무담당자_id?: number | null
           정산담당자_id?: number | null
-          수주금액_변경시각?: string | null
         }
         Update: {
           id?: number
@@ -205,7 +203,6 @@ export type Database = {
           수정일?: string | null
           공무담당자_id?: number | null
           정산담당자_id?: number | null
-          수주금액_변경시각?: string | null
         }
         Relationships: []
       }
