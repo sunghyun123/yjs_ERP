@@ -26,6 +26,7 @@ import type { 수주행, 거래처목록항목, 기성항목, 공무담당자목
 import { calc달성율 } from '../_lib/completion'
 import { todayKST } from '@/lib/kst'
 import { 담당자선택지, 재직중, 표시이름 } from '../../_lib/퇴사'
+import { 비례재조정확인필요 } from '../_lib/비례재조정'
 
 // ── 옵션 목록 ──────────────────────────────────────────────────────────────
 const 공사구분옵션 = ['총가', '단가', '민수', '관급']
@@ -243,6 +244,16 @@ export function OrderForm({ mode, row, 거래처목록, 공무담당자목록, �
   }
 
   const [공정누계, set공정누계] = useState<number>(0)
+  // 확인 창용 '지금 DB에 저장된' 준공 상태. row 는 시트를 열 때 찍은 사본이라(OrdersTable formState)
+  // 같은 시트에서 준공을 저장·해제해도 안 바뀐다 → 트리거가 보는 OLD 와 어긋난다(해제 후 금액 변경 = 확인 없이 재조정).
+  // 준공 저장·해제가 성공할 때만 갱신한다. 체크박스(준공여부Local)는 저장 전 입력이라 쓰지 않는다.
+  const [저장된준공, set저장된준공] = useState({
+    준공여부: row?.준공여부 ?? false,
+    준공일: row?.준공일 ?? null,
+    준공액_공급가: row?.준공액_공급가 ?? null,
+  })
+  // 확인 창용 이력 건수. null = 아직 모름(조회 전·실패) → 확인 창은 '모름'을 '있음'으로 친다(_lib/비례재조정.ts)
+  const [이력건수, set이력건수] = useState<number | null>(null)
 
   // effect가 읽는 재료를 row 객체(매 렌더 새 참조 가능)가 아닌 id 원시값으로 좁힘 — 재조회는 id가 바뀔 때만
   const rowId = row?.id
@@ -252,11 +263,13 @@ export function OrderForm({ mode, row, 거래처목록, 공무담당자목록, �
     ;supabase.from('공사이력')
       .select('성과금액')
       .eq('수주_id', rowId)
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         // 한국어 컬럼 select 문자열은 postgrest-js 타입 파서가 못 읽어 unknown 경유 캐스트
         const rows = (data ?? []) as unknown as { 성과금액: number | null }[]
         const sum = rows.reduce((s, r) => s + (r.성과금액 ?? 0), 0)
         set공정누계(sum)
+        // 실패면 null 로 둔다 — 0으로 두면 확인 창 없이 트리거가 이력을 바꾼다
+        set이력건수(error ? null : rows.length)
       })
   }, [mode, rowId])
 
@@ -318,6 +331,18 @@ export function OrderForm({ mode, row, 거래처목록, 공무담당자목록, �
 
   // 저장
   const onSubmit = async (values: FormValues) => {
+    // 금액이 바뀌면 DB 트리거가 이 공사의 공사이력을 비례 재조정한다(되돌리기 어렵다) → 저장 전에 한 번 묻는다.
+    // 폼 값이 아니라 row(DB에서 읽은 옛 값) + 저장된준공을 넘긴다 — 요율이 row는 소수(0.03), 폼은 %(3)라서, 트리거의 OLD와 같은 건 row다.
+    if (mode === 'edit' && row && 비례재조정확인필요({ ...row, ...저장된준공 }, values.수주금액_공급가 ?? null, 이력건수)) {
+      const 건수문구 = 이력건수 != null ? ` ${이력건수}건` : ''
+      const ok = window.confirm(
+        `수주금액(공급가)이 ${formatKRW(row.수주금액_공급가 ?? 0)} → ${formatKRW(values.수주금액_공급가 ?? 0)}으로 바뀝니다.\n\n` +
+        `기존 공사이력${건수문구}이 새 금액 기준으로 비례 재조정됩니다.\n` +
+        `각 행의 %는 유지되고, 지난 달 매출이 바뀝니다.\n\n` +
+        `단순 오타 수정이라면, 원 금액으로 입력한 이력도 같이 바뀌니 주의하세요.\n\n저장할까요?`
+      )
+      if (!ok) return
+    }
     setSaving(true)
     const supabase = createClient()
 
@@ -358,7 +383,9 @@ export function OrderForm({ mode, row, 거래처목록, 공무담당자목록, �
 
     if (error) {
       let msg = '저장에 실패했습니다.'
-      if (error.message?.includes('지중no')) msg = '이미 등록된 지중No입니다.'
+      // 트리거 예외(20261222090000)는 수주 UPDATE 와 같은 트랜잭션이라 수주도 롤백된다 → 둘 다 안 바뀌었다고 알린다
+      if (error.message?.includes('공사이력_비례재조정')) msg = '공사이력 비례 재조정에 실패해 수주금액도 저장되지 않았습니다.'
+      else if (error.message?.includes('지중no')) msg = '이미 등록된 지중No입니다.'
       else if (error.message?.includes('공사명')) msg = '이미 등록된 공사명입니다.'
       showToast(false, msg)
       return
@@ -399,6 +426,7 @@ export function OrderForm({ mode, row, 거래처목록, 공무담당자목록, �
         .eq('id', row.id)
       set준공저장중(false)
       if (수주err) { showToast(false, '준공 저장에 실패했습니다.'); return }
+      set저장된준공({ 준공여부: true, 준공일: 준공일Local, 준공액_공급가: 준공액Local })
 
       showToast(true, '준공 처리 완료 — 공사이력 화면에 준공 뱃지가 표시됩니다.')
       router.refresh()
@@ -413,6 +441,7 @@ export function OrderForm({ mode, row, 거래처목록, 공무담당자목록, �
       .eq('id', row.id)
     set준공저장중(false)
     if (수주err) { showToast(false, '준공 해제에 실패했습니다.'); return }
+    set저장된준공({ 준공여부: false, 준공일: null, 준공액_공급가: null })
 
     showToast(true, '준공이 해제되었습니다.')
     router.refresh()
