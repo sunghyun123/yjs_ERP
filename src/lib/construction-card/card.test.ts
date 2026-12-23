@@ -26,7 +26,7 @@ function fakeClient(results: { data: unknown; error: unknown }[]) {
 }
 
 const 빈글: 카드글 = { 시공통보_접수일: null, 공사개요: null, 추가연락처: null, 진행사항: null, 향후계획: null }
-const 빈담당: 수주담당 = { 감독자: null, 관리자: null, 관리자_연락처: null }
+const 빈담당: 수주담당 = { 감독자: null, 수용가: null, 수용가_연락처: null }
 
 function 입력(over: Partial<카드저장입력> = {}): 카드저장입력 {
   return {
@@ -93,13 +93,13 @@ describe('save카드', () => {
   it('수주 담당 칸은 수주에, 작업내용은 같은 수주의 공사이력 행에만 쓴다', async () => {
     const { client, calls } = fakeClient([{ data: [{ id: 7 }], error: null }, { data: [{ id: 3 }], error: null }])
     const r = await save카드(client, 입력({
-      새담당: { ...빈담당, 관리자: '금성전기 김소장', 관리자_연락처: '010-0000-0000' },
+      새담당: { ...빈담당, 수용가: '(주)한빛물류 김과장', 수용가_연락처: '010-0000-0000' },
       원본시공: [{ id: 3, 작업일자: '2026-12-01', 성과금액: 100, 작업내용: null }],
       새시공: [{ id: 3, 작업내용: '관로 포설' }],
     }))
     expect(r.ok).toBe(true)
     expect(calls).toEqual([
-      { table: '수주', op: 'update', values: { 관리자: '금성전기 김소장', 관리자_연락처: '010-0000-0000' }, eq: [['id', 7]] },
+      { table: '수주', op: 'update', values: { 수용가: '(주)한빛물류 김과장', 수용가_연락처: '010-0000-0000' }, eq: [['id', 7]] },
       { table: '공사이력', op: 'update', values: { 작업내용: '관로 포설' }, eq: [['id', 3], ['수주_id', 7]] },
     ])
   })
@@ -120,7 +120,7 @@ describe('저장실패메시지', () => {
     expect(저장실패메시지({ ok: false, reason: 'conflict', 단계: '카드' })).toContain('다시 열어')
   })
   it('단계별로 무엇이 안 됐는지 말한다', () => {
-    expect(저장실패메시지({ ok: false, reason: 'not-updated', 단계: '수주' })).toContain('감독자·관리자')
+    expect(저장실패메시지({ ok: false, reason: 'not-updated', 단계: '수주' })).toContain('감독자·수용가')
     expect(저장실패메시지({ ok: false, reason: 'error', 단계: '공사이력' })).toContain('공사시행')
   })
 })

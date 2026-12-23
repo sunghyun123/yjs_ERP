@@ -117,6 +117,8 @@ export type Database = {
           감독자: string | null
           관리자: string | null
           관리자_연락처: string | null
+          수용가: string | null
+          수용가_연락처: string | null
           수주금액_공급가: number | null
           착공일: string | null
           준공일: string | null
@@ -153,6 +155,8 @@ export type Database = {
           감독자?: string | null
           관리자?: string | null
           관리자_연락처?: string | null
+          수용가?: string | null
+          수용가_연락처?: string | null
           수주금액_공급가?: number | null
           착공일?: string | null
           준공일?: string | null
@@ -189,6 +193,8 @@ export type Database = {
           감독자?: string | null
           관리자?: string | null
           관리자_연락처?: string | null
+          수용가?: string | null
+          수용가_연락처?: string | null
           수주금액_공급가?: number | null
           착공일?: string | null
           준공일?: string | null
