@@ -12,12 +12,13 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '
 import { ExternalLink, Loader2, Pencil, Save, X } from 'lucide-react'
 import { calc하도적용금액 } from '../../orders/_lib/completion'
 import {
-  save카드, 저장실패메시지, 천원,
+  save카드, 저장실패메시지, 천원, 정리,
   type 카드글, type 수주담당, type 시공행,
 } from '@/lib/construction-card/card'
 import type { 공사이력카드Row } from '@/types/database'
 import { 준공Badge } from './준공Badge'
 import { 보여줄Gem링크 } from '@/lib/construction-card/gem'
+import { 줄나누기 } from '@/lib/construction-card/줄표시'
 
 type 수주정보 = 수주담당 & {
   id: number
@@ -42,6 +43,8 @@ type 불러오기결과 = { ok: true; 자료: 카드자료 } | { ok: false; msg:
 // 한국어 컬럼명 select는 postgrest-js 타입 파서가 못 읽어 unknown 경유 캐스트(레포 관례).
 // ⚠️ 그래서 select에서 칸이 빠져도 tsc가 못 잡는다 — 감독자·수용가·수용가_연락처가 빠지면 undefined로 출발해
 //    저장 비교에서 '바뀜'으로 보고 수주 칸을 null로 지운다. 칸을 빼지 말 것.
+// ⚠️ 보기 모드는 빈 칸을 섹션째 숨긴다(PR-3). 그래서 카드 select를 `*`에서 좁히다 칸이 빠지면 에러 없이
+//    그 섹션이 사라져 '아직 안 적음'과 화면이 같아진다 — 흔적이 없으니 `*`를 유지하거나 칸을 빼지 말 것.
 async function 불러오기(수주Id: number): Promise<불러오기결과> {
   const supabase = createClient()
   const [수주r, 카드r, 시공r] = await Promise.all([
@@ -99,10 +102,28 @@ function 섹션({ 제목, children }: { 제목: string; children: React.ReactNod
   )
 }
 
-function 글보기({ 값, 빈칸 = '(입력 없음)' }: { 값: string | null; 빈칸?: string }) {
-  return 값
-    ? <p className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">{값}</p>
-    : <p className="text-sm text-gray-300">{빈칸}</p>
+// 보기 모드 글(진행사항·향후계획·공사개요). 저장된 글은 그대로, 그릴 때만 줄나누기(lib/construction-card/줄표시.ts)로
+// 항목(날짜 굵게)·하위(왼쪽 세로선, 깊이만큼 들여씀)·소제목을 나눈다. 빈 글은 호출부가 섹션째 숨긴다.
+const 들여쓰기 = ['', 'ml-0', 'ml-3', 'ml-6', 'ml-9'] // 깊이 1~4 (5 이상은 4로 그림)
+function 줄보기({ 값 }: { 값: string }) {
+  return (
+    <div className="text-sm text-gray-800 leading-relaxed">
+      {줄나누기(값).map((줄, i) => {
+        if (줄.종류 === '소제목') {
+          return <p key={i} className={`text-xs font-semibold text-gray-500 ${i > 0 ? 'mt-3' : ''}`}>{줄.글}</p>
+        }
+        const 날짜 = 줄.날짜 && <span className="font-semibold tabular-nums text-gray-900 mr-1.5">{줄.날짜}</span>
+        if (줄.종류 === '항목') {
+          return <p key={i} className={`whitespace-pre-wrap ${i > 0 ? 'mt-2' : ''}`}>{날짜}{줄.글}</p>
+        }
+        return (
+          <p key={i} className={`whitespace-pre-wrap border-l border-gray-200 pl-2 ${들여쓰기[Math.min(줄.깊이, 4)]}`}>
+            {날짜}{줄.글}
+          </p>
+        )
+      })}
+    </div>
+  )
 }
 
 // Gem 링크는 카드 본문과 따로 읽고 따로 실패한다 — 부가 기능이라, 이 조회가 실패해도 카드 전체가
@@ -155,6 +176,23 @@ export function ConstructionCardBody({
   // 편집 중에는 수정을 시작한 순간의 사본을 그린다(입력칸과 저장 비교 대상이 어긋나지 않게)
   const { 수주, 카드, 시공 } = 편집원본 ?? 결과.자료
   const 영전사금액 = calc하도적용금액(수주.수주금액_공급가, 수주.보험료율, 수주.하도전용율)
+
+  // 보기 모드 빈 칸 숨김(2026-12-23 PR-3): 값 있음 = 정리(v) != null — 공백뿐인 옛 값도 빈 것으로 본다.
+  // 편집 모드는 이 값들과 무관하게 모든 칸을 그린다('수정'이 빈 칸에 입력하는 길).
+  // 글 칸은 있음/없음 판정에만 정리()를 쓰고, 그리는 건 원문이다 — trim이 첫 줄 들여쓰기를 지우면 깊이가 바뀐다.
+  const 접수일 = 정리(카드?.시공통보_접수일)
+  const 접수줄: { 라벨: string; 값: string; 굵게?: boolean }[] = []
+  if (접수일) 접수줄.push({ 라벨: '시공통보 접수', 값: 짧은날짜(접수일) })
+  if (수주.수주금액_공급가 != null) 접수줄.push({ 라벨: '공급가액', 값: 천원(수주.수주금액_공급가) })
+  if (영전사금액 != null) 접수줄.push({ 라벨: '영전사 금액', 값: 천원(영전사금액), 굵게: true })
+  if (수주.준공여부 && 수주.준공액_공급가 != null) 접수줄.push({ 라벨: '준공액', 값: 천원(수주.준공액_공급가) })
+  const 공사개요 = 정리(카드?.공사개요)
+  const 진행사항 = 정리(카드?.진행사항)
+  const 향후계획 = 정리(카드?.향후계획)
+  const 추가연락처 = 정리(카드?.추가연락처)
+  const 감독자 = 정리(수주.감독자)
+  const 수용가 = 정리(수주.수용가)
+  const 수용가연락처 = 정리(수주.수용가_연락처)
 
   const 편집시작 = () => {
     set글(글값(카드))
@@ -227,33 +265,49 @@ export function ConstructionCardBody({
         )}
       </div>
 
-      {/* 접수 */}
-      <섹션 제목="접수">
-        <dl className="grid grid-cols-[6.5rem_1fr] gap-y-1 text-sm">
-          <dt className="text-gray-400">시공통보 접수</dt>
-          <dd>
-            {편집
-              ? <Input type="date" className="h-8 text-sm w-44" {...글칸('시공통보_접수일')} />
-              : <span className="text-gray-800">{짧은날짜(카드?.시공통보_접수일 ?? null)}</span>}
-          </dd>
-          <dt className="text-gray-400">공급가액</dt>
-          <dd className="text-gray-800 tabular-nums">{천원(수주.수주금액_공급가)}</dd>
-          <dt className="text-gray-400">영전사 금액</dt>
-          <dd className="font-semibold text-gray-900 tabular-nums">{천원(영전사금액)}</dd>
-          {수주.준공여부 && (
+      {/* 접수 — 편집 모드는 모든 칸, 보기 모드는 값 있는 줄만(남는 게 없으면 섹션째 숨김) */}
+      {편집 ? (
+        <섹션 제목="접수">
+          <dl className="grid grid-cols-[6.5rem_1fr] gap-y-1 text-sm">
+            <dt className="text-gray-400 self-center">시공통보 접수</dt>
+            <dd><Input type="date" className="h-8 text-sm w-44" {...글칸('시공통보_접수일')} /></dd>
+            <dt className="text-gray-400">공급가액</dt>
+            <dd className="text-gray-800 tabular-nums">{천원(수주.수주금액_공급가)}</dd>
+            <dt className="text-gray-400">영전사 금액</dt>
+            <dd className="font-semibold text-gray-900 tabular-nums">{천원(영전사금액)}</dd>
+            {수주.준공여부 && (
+              <>
+                <dt className="text-gray-400">준공액</dt>
+                <dd className="text-gray-800 tabular-nums">{천원(수주.준공액_공급가)}</dd>
+              </>
+            )}
+          </dl>
+          <p className="text-[11px] text-gray-400 mt-1">공사개요</p>
+          <Textarea rows={4} placeholder={'관로포설: 150mm 파형관 2공 약 118m\n개폐기 설치: 3회로 1대 + 기초대'} {...글칸('공사개요')} />
+        </섹션>
+      ) : (접수줄.length > 0 || 공사개요) && (
+        <섹션 제목="접수">
+          {접수줄.length > 0 && (
+            <dl className="grid grid-cols-[6.5rem_1fr] gap-y-1 text-sm">
+              {접수줄.map(({ 라벨, 값, 굵게 }) => (
+                <div key={라벨} className="contents">
+                  <dt className="text-gray-400">{라벨}</dt>
+                  <dd className={`tabular-nums ${굵게 ? 'font-semibold text-gray-900' : 'text-gray-800'}`}>{값}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {공사개요 && (
             <>
-              <dt className="text-gray-400">준공액</dt>
-              <dd className="text-gray-800 tabular-nums">{천원(수주.준공액_공급가)}</dd>
+              <p className={`text-[11px] text-gray-400 ${접수줄.length > 0 ? 'mt-1' : ''}`}>공사개요</p>
+              <줄보기 값={카드!.공사개요!} />
             </>
           )}
-        </dl>
-        <p className="text-[11px] text-gray-400 mt-1">공사개요</p>
-        {편집
-          ? <Textarea rows={4} placeholder={'관로포설: 150mm 파형관 2공 약 118m\n개폐기 설치: 3회로 1대 + 기초대'} {...글칸('공사개요')} />
-          : <글보기 값={카드?.공사개요 ?? null} />}
-      </섹션>
+        </섹션>
+      )}
 
       {/* 담당자 연락처 — 감독자·수용가는 수주 칸을 그대로 고친다(결정 1). 2026-12-23 관리자 → 수용가(관리자 칸은 DB에만 남김) */}
+      {(편집 || 감독자 || 수용가 || 수용가연락처 || 추가연락처) && (
       <섹션 제목="담당자 연락처">
         {편집 ? (
           <div className="space-y-2">
@@ -266,24 +320,31 @@ export function ConstructionCardBody({
           </div>
         ) : (
           <div className="space-y-1 text-sm">
-            <p><span className="text-gray-400 mr-2">감독자</span>{수주.감독자 ?? <span className="text-gray-300">—</span>}</p>
-            <p>
-              <span className="text-gray-400 mr-2">수용가</span>
-              {수주.수용가 ?? <span className="text-gray-300">—</span>}
-              {수주.수용가_연락처 && <span className="ml-2 tabular-nums text-gray-600">{수주.수용가_연락처}</span>}
-            </p>
-            {카드?.추가연락처 && <p className="whitespace-pre-wrap text-gray-800 pt-1">{카드.추가연락처}</p>}
+            {감독자 && <p><span className="text-gray-400 mr-2">감독자</span>{감독자}</p>}
+            {/* 이름 없이 연락처만 있어도 줄을 그린다(A2) — 줄째 숨기면 입력한 연락처가 보기 화면에서 조용히 사라진다 */}
+            {(수용가 || 수용가연락처) && (
+              <p>
+                <span className="text-gray-400 mr-2">수용가</span>
+                {수용가}
+                {수용가연락처 && <span className={`tabular-nums text-gray-600 ${수용가 ? 'ml-2' : ''}`}>{수용가연락처}</span>}
+              </p>
+            )}
+            {추가연락처 && <p className="whitespace-pre-wrap text-gray-800 pt-1">{추가연락처}</p>}
           </div>
         )}
       </섹션>
+      )}
 
-      <섹션 제목="진행사항">
-        {편집
-          ? <Textarea rows={4} placeholder={'26.12.21 현장 미팅 — 내용'} {...글칸('진행사항')} />
-          : <글보기 값={카드?.진행사항 ?? null} />}
-      </섹션>
+      {(편집 || 진행사항) && (
+        <섹션 제목="진행사항">
+          {편집
+            ? <Textarea rows={4} placeholder={'26.12.21 현장 미팅 — 내용'} {...글칸('진행사항')} />
+            : <줄보기 값={카드!.진행사항!} />}
+        </섹션>
+      )}
 
       {/* 공사시행 = 공사이력 행. 날짜·금액은 이력 입력/수정에서, 작업내용만 여기서 고친다 */}
+      {(편집 || 시공.length > 0) && (
       <섹션 제목={`공사시행 (공사이력 ${시공.length}건)`}>
         {시공.length === 0 ? (
           <p className="text-sm text-gray-300">아직 공사이력이 없습니다.</p>
@@ -299,7 +360,7 @@ export function ConstructionCardBody({
                     onChange={(e) => set작업내용((m) => ({ ...m, [s.id]: e.target.value }))}
                   />
                 ) : (
-                  <span className="flex-1 pt-1 text-gray-800">{s.작업내용 ?? <span className="text-gray-300">(작업내용 없음)</span>}</span>
+                  <span className="flex-1 pt-1 text-gray-800">{정리(s.작업내용)}</span>
                 )}
                 <span className="shrink-0 tabular-nums text-xs text-gray-400 pt-1.5">{천원(s.성과금액)}</span>
               </li>
@@ -307,12 +368,15 @@ export function ConstructionCardBody({
           </ul>
         )}
       </섹션>
+      )}
 
-      <섹션 제목="향후계획">
-        {편집
-          ? <Textarea rows={3} {...글칸('향후계획')} />
-          : <글보기 값={카드?.향후계획 ?? null} />}
-      </섹션>
+      {(편집 || 향후계획) && (
+        <섹션 제목="향후계획">
+          {편집
+            ? <Textarea rows={3} {...글칸('향후계획')} />
+            : <줄보기 값={카드!.향후계획!} />}
+        </섹션>
+      )}
 
       <p className="text-[11px] text-gray-400 border-t border-gray-100 pt-3">
         {카드 ? `마지막 수정 ${수정시각(카드.수정일)}${카드.수정자 ? ` · ${카드.수정자}` : ''}` : '아직 작성된 카드가 없습니다.'}

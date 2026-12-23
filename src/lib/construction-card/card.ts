@@ -141,13 +141,3 @@ export function 천원(원: number | null): string {
   if (원 == null) return '—'
   return `${new Intl.NumberFormat('ko-KR').format(Math.floor(Math.round(원) / 1000))}천원`
 }
-
-/** 시공통보서 추출 결과 → 카드 칸 초안. 공사시행 초안(작업 목록)이 있으면 그걸, 없으면 공사개요 원문을 쓴다. */
-export function 통보서초안(추출: { 시공통보일자: string | null; 공사개요: string | null; 공사시행초안: string[] }) {
-  const 날짜 = 추출.시공통보일자 && /^\d{4}-\d{2}-\d{2}$/.test(추출.시공통보일자) ? 추출.시공통보일자 : null
-  const 줄 = 추출.공사시행초안.map((s) => s.replace(/[\t\r\n]+/g, ' ').trim()).filter(Boolean)
-  return {
-    시공통보_접수일: 날짜,
-    공사개요: 줄.length > 0 ? 줄.join('\n') : 정리(추출.공사개요),
-  }
-}
