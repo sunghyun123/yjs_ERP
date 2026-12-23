@@ -39,13 +39,13 @@ type 카드자료 = {
 type 불러오기결과 = { ok: true; 자료: 카드자료 } | { ok: false; msg: string }
 
 // 한국어 컬럼명 select는 postgrest-js 타입 파서가 못 읽어 unknown 경유 캐스트(레포 관례).
-// ⚠️ 그래서 select에서 칸이 빠져도 tsc가 못 잡는다 — 감독자·관리자·관리자_연락처가 빠지면 undefined로 출발해
+// ⚠️ 그래서 select에서 칸이 빠져도 tsc가 못 잡는다 — 감독자·수용가·수용가_연락처가 빠지면 undefined로 출발해
 //    저장 비교에서 '바뀜'으로 보고 수주 칸을 null로 지운다. 칸을 빼지 말 것.
 async function 불러오기(수주Id: number): Promise<불러오기결과> {
   const supabase = createClient()
   const [수주r, 카드r, 시공r] = await Promise.all([
     supabase.from('수주')
-      .select('id, 지중no, 공사명, 공사담당, 수주금액_공급가, 보험료율, 하도전용율, 준공여부, 준공액_공급가, 감독자, 관리자, 관리자_연락처')
+      .select('id, 지중no, 공사명, 공사담당, 수주금액_공급가, 보험료율, 하도전용율, 준공여부, 준공액_공급가, 감독자, 수용가, 수용가_연락처')
       .eq('id', 수주Id).maybeSingle(),
     supabase.from('공사이력카드').select('*').eq('수주_id', 수주Id).maybeSingle(),
     supabase.from('공사이력').select('id, 작업일자, 성과금액, 작업내용').eq('수주_id', 수주Id).order('작업일자'),
@@ -73,7 +73,7 @@ function 글값(카드: 공사이력카드Row | null): 카드글 {
 }
 
 function 담당값(s: 수주정보): 수주담당 {
-  return { 감독자: s.감독자, 관리자: s.관리자, 관리자_연락처: s.관리자_연락처 }
+  return { 감독자: s.감독자, 수용가: s.수용가, 수용가_연락처: s.수용가_연락처 }
 }
 
 /** 'YYYY-MM-DD' → 'YY.MM.DD' (옛 카드 표기). 문자열만 다룬다 — 타임존 창이 생길 자리가 없다. */
@@ -125,7 +125,7 @@ export function ConstructionCardBody({
   const [편집원본, set편집원본] = useState<카드자료 | null>(null)
   const 편집 = 편집원본 != null
   const [글, set글] = useState<카드글>(빈글)
-  const [담당, set담당] = useState<수주담당>({ 감독자: null, 관리자: null, 관리자_연락처: null })
+  const [담당, set담당] = useState<수주담당>({ 감독자: null, 수용가: null, 수용가_연락처: null })
   const [작업내용, set작업내용] = useState<Record<number, string>>({})
   const [저장중, set저장중] = useState(false)
 
@@ -288,14 +288,14 @@ export function ConstructionCardBody({
           : <글보기 값={카드?.공사개요 ?? null} />}
       </섹션>
 
-      {/* 담당자 연락처 — 감독자·관리자는 수주 칸을 그대로 고친다(결정 1) */}
+      {/* 담당자 연락처 — 감독자·수용가는 수주 칸을 그대로 고친다(결정 1). 2026-12-23 관리자 → 수용가(관리자 칸은 DB에만 남김) */}
       <섹션 제목="담당자 연락처">
         {편집 ? (
           <div className="space-y-2">
             <div className="grid grid-cols-[4.5rem_1fr] items-center gap-2 text-sm">
               <span className="text-gray-400">감독자</span><Input className="h-8 text-sm" {...담당칸('감독자')} />
-              <span className="text-gray-400">관리자</span><Input className="h-8 text-sm" placeholder="금성전기 / 김00 소장" {...담당칸('관리자')} />
-              <span className="text-gray-400">연락처</span><Input className="h-8 text-sm" placeholder="010-0000-0000" {...담당칸('관리자_연락처')} />
+              <span className="text-gray-400">수용가</span><Input className="h-8 text-sm" placeholder="(주)한빛물류 / 김00 과장" {...담당칸('수용가')} />
+              <span className="text-gray-400">연락처</span><Input className="h-8 text-sm" placeholder="010-0000-0000" {...담당칸('수용가_연락처')} />
             </div>
             <Textarea rows={2} placeholder={'그 밖의 연락처 (자유 형식)\n예) 한전 안양지사 / 박00 대리 / 031-000-0000'} {...글칸('추가연락처')} />
           </div>
@@ -303,9 +303,9 @@ export function ConstructionCardBody({
           <div className="space-y-1 text-sm">
             <p><span className="text-gray-400 mr-2">감독자</span>{수주.감독자 ?? <span className="text-gray-300">—</span>}</p>
             <p>
-              <span className="text-gray-400 mr-2">관리자</span>
-              {수주.관리자 ?? <span className="text-gray-300">—</span>}
-              {수주.관리자_연락처 && <span className="ml-2 tabular-nums text-gray-600">{수주.관리자_연락처}</span>}
+              <span className="text-gray-400 mr-2">수용가</span>
+              {수주.수용가 ?? <span className="text-gray-300">—</span>}
+              {수주.수용가_연락처 && <span className="ml-2 tabular-nums text-gray-600">{수주.수용가_연락처}</span>}
             </p>
             {카드?.추가연락처 && <p className="whitespace-pre-wrap text-gray-800 pt-1">{카드.추가연락처}</p>}
           </div>
