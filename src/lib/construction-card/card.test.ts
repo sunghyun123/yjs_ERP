@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
-import { save카드, 정리, 바뀐칸, 바뀐시공, 통보서초안, 저장실패메시지, 천원, type 카드글, type 수주담당, type 카드저장입력 } from './card'
+import { save카드, 정리, 바뀐칸, 바뀐시공, 저장실패메시지, 천원, type 카드글, type 수주담당, type 카드저장입력 } from './card'
 
 type 호출 = { table: string; op: 'insert' | 'update'; values: unknown; eq: [string, unknown][] }
 
@@ -130,14 +130,5 @@ describe('천원', () => {
     expect(천원(49_303_999)).toBe('49,303천원')
     expect(천원(39_386_000 - 1e-7)).toBe('39,386천원')
     expect(천원(null)).toBe('—')
-  })
-})
-
-describe('통보서초안', () => {
-  it('공사시행 초안이 있으면 줄바꿈으로 잇고, 날짜 형식이 틀리면 비운다', () => {
-    expect(통보서초안({ 시공통보일자: '2026-01-08', 공사개요: '원문', 공사시행초안: ['관로포설', ' 3회로 개폐기\t1대 '] }))
-      .toEqual({ 시공통보_접수일: '2026-01-08', 공사개요: '관로포설\n3회로 개폐기 1대' })
-    expect(통보서초안({ 시공통보일자: '26.01.08', 공사개요: ' 원문 ', 공사시행초안: [] }))
-      .toEqual({ 시공통보_접수일: null, 공사개요: '원문' })
   })
 })
