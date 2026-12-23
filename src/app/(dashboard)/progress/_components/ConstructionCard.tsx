@@ -3,13 +3,13 @@
 // 공사이력카드 (2026-12-21, 씽크와이즈 카드 → ERP). 같은 공사의 이력은 어느 행을 눌러도 같은 카드를 본다(수주 1건 = 카드 1장).
 // 읽기 모드가 기본이다 — 사장님이 '한눈에 보는' 화면이 목적이라 입력칸이 늘어서 있으면 읽기 어렵다.
 // 금액·공사시행은 수주·공사이력에서 읽는다(카드에 중복 저장하지 않음, lib/construction-card/card.ts 머리말).
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
-import { FileUp, Loader2, Pencil, Save, X } from 'lucide-react'
+import { ExternalLink, Loader2, Pencil, Save, X } from 'lucide-react'
 import { calc하도적용금액 } from '../../orders/_lib/completion'
 import {
   save카드, 저장실패메시지, 천원,
@@ -17,6 +17,7 @@ import {
 } from '@/lib/construction-card/card'
 import type { 공사이력카드Row } from '@/types/database'
 import { 준공Badge } from './준공Badge'
+import { 보여줄Gem링크 } from '@/lib/construction-card/gem'
 
 type 수주정보 = 수주담당 & {
   id: number
@@ -104,12 +105,14 @@ function 글보기({ 값, 빈칸 = '(입력 없음)' }: { 값: string | null; �
     : <p className="text-sm text-gray-300">{빈칸}</p>
 }
 
-type 통보서응답 = {
-  시공통보_접수일: string | null
-  공사개요: string | null
-  통보서_공사명: string | null
-  통보서_공사번호: string | null
-  error?: string
+// Gem 링크는 카드 본문과 따로 읽고 따로 실패한다 — 부가 기능이라, 이 조회가 실패해도 카드 전체가
+// '불러오지 못했습니다'가 되면 안 된다. 실패·미등록·위험한 주소는 모두 null(버튼 숨김) — 사용자 결정(③):
+// 대가로 '등록돼 있는데 조회가 실패한 것'과 '미등록'이 화면에서 같다(콘솔에만 흔적).
+async function gem링크읽기(): Promise<string | null> {
+  const { data, error } = await createClient().from('공사이력카드_설정').select('gem_링크').eq('id', 1).maybeSingle() as unknown as
+    { data: { gem_링크: string | null } | null; error: unknown }
+  if (error) { console.error('[공사이력카드 Gem 링크 조회 실패]', error); return null }
+  return 보여줄Gem링크(data?.gem_링크)
 }
 
 // 카드 본문 (호출부가 key={수주Id}로 감싼다 → 공사가 바뀌면 상태가 통째로 새로 시작한다)
@@ -129,9 +132,7 @@ export function ConstructionCardBody({
   const [작업내용, set작업내용] = useState<Record<number, string>>({})
   const [저장중, set저장중] = useState(false)
 
-  const [읽는중, set읽는중] = useState(false)
-  const [통보서, set통보서] = useState<통보서응답 | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
+  const [gem링크, setGem링크] = useState<string | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -139,6 +140,12 @@ export function ConstructionCardBody({
     불러오기(수주Id).then((r) => { if (alive) set결과(r) })
     return () => { alive = false }
   }, [수주Id, 다시읽기, 이력버전])
+
+  useEffect(() => {
+    let alive = true
+    gem링크읽기().then((v) => { if (alive) setGem링크(v) })
+    return () => { alive = false }
+  }, [])
 
   if (결과 == null) {
     return <div className="flex items-center gap-2 text-sm text-gray-400 py-8 justify-center"><Loader2 className="size-4 animate-spin" />카드 불러오는 중...</div>
@@ -153,7 +160,6 @@ export function ConstructionCardBody({
     set글(글값(카드))
     set담당(담당값(수주))
     set작업내용(Object.fromEntries(시공.map((r) => [r.id, r.작업내용 ?? ''])))
-    set통보서(null)
     set편집원본(결과.자료)
   }
 
@@ -174,31 +180,6 @@ export function ConstructionCardBody({
     showToast(true, '카드를 저장했습니다.')
     set편집원본(null)
     set다시읽기((n) => n + 1)
-  }
-
-  const 통보서올리기 = async (file: File) => {
-    set읽는중(true)
-    try {
-      const fd = new FormData()
-      fd.set('수주_id', String(수주.id))
-      fd.set('file', file)
-      const res = await fetch('/api/construction-card/extract', { method: 'POST', body: fd })
-      const body = (await res.json().catch(() => ({}))) as 통보서응답
-      if (!res.ok) { showToast(false, body.error ?? '통보서를 읽지 못했습니다.'); return }
-      if (!편집) 편집시작()
-      // 빈 칸만 채운다. 이미 적힌 칸은 아래 '통보서 초안' 상자에서 덮어쓸지 고른다.
-      set글((g) => ({
-        ...g,
-        시공통보_접수일: g.시공통보_접수일 ?? body.시공통보_접수일,
-        공사개요: g.공사개요?.trim() ? g.공사개요 : body.공사개요,
-      }))
-      set통보서(body)
-    } catch {
-      showToast(false, '통보서를 올리지 못했습니다. 네트워크를 확인해 주세요.')
-    } finally {
-      set읽는중(false)
-      if (fileRef.current) fileRef.current.value = ''
-    }
   }
 
   const 글칸 = (k: keyof 카드글) => ({
@@ -237,30 +218,14 @@ export function ConstructionCardBody({
             <Pencil className="size-3.5 mr-1" />수정
           </Button>
         )}
-        <Button size="sm" variant="outline" className="h-8 ml-auto" onClick={() => fileRef.current?.click()} disabled={읽는중 || 저장중}>
-          {읽는중 ? <Loader2 className="size-3.5 animate-spin mr-1" /> : <FileUp className="size-3.5 mr-1" />}시공통보서로 채우기
-        </Button>
-        <input
-          ref={fileRef} type="file" accept="application/pdf" className="hidden"
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) 통보서올리기(f) }}
-        />
+        {gem링크 && (
+          <Button asChild size="sm" variant="outline" className="h-8 ml-auto">
+            <a href={gem링크} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="size-3.5 mr-1" />Gem 열기
+            </a>
+          </Button>
+        )}
       </div>
-
-      {통보서 && (
-        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900 space-y-1.5">
-          <p className="font-semibold">시공통보서 초안 — 공사가 맞는지 확인한 뒤 저장하세요</p>
-          <p>통보서 공사명: {통보서.통보서_공사명 ?? '읽지 못함'} {통보서.통보서_공사번호 && <span className="font-mono">({통보서.통보서_공사번호})</span>}</p>
-          {통보서.공사개요 && 글.공사개요 !== 통보서.공사개요 && (
-            <div className="space-y-1">
-              <p className="text-blue-700">공사개요가 이미 적혀 있어 그대로 뒀습니다. 통보서 초안:</p>
-              <p className="whitespace-pre-wrap bg-white/70 rounded p-2 text-gray-800">{통보서.공사개요}</p>
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => set글((g) => ({ ...g, 공사개요: 통보서.공사개요 }))}>
-                초안으로 바꾸기
-              </Button>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* 접수 */}
       <섹션 제목="접수">
