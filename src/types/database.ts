@@ -624,6 +624,14 @@ export type Database = {
         }
         Relationships: []
       }
+      공사이력카드_설정: {
+        // 한 행(id=1)만 존재. 행은 마이그레이션이 만들고 앱은 update만 한다(insert·delete 정책 없음).
+        // gem_링크는 DB check로 https:// 만 허용. 수정일은 트리거가 찍는다.
+        Row: { id: number; gem_링크: string | null; 수정일: string }
+        Insert: { id?: number; gem_링크?: string | null }
+        Update: { gem_링크?: string | null }
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: EquipmentFunctions
@@ -686,6 +694,7 @@ export type 자재_드럼기록Row = Database['public']['Tables']['자재_드럼
 export type 자재_품목Row     = Database['public']['Tables']['자재_품목']['Row']
 export type 자재_품목기록Row = Database['public']['Tables']['자재_품목기록']['Row']
 export type 공사이력카드Row = Database['public']['Tables']['공사이력카드']['Row']
+export type 공사이력카드_설정Row = Database['public']['Tables']['공사이력카드_설정']['Row']
 export type 자재_드럼Insert     = Database['public']['Tables']['자재_드럼']['Insert']
 export type 자재_드럼기록Insert = Database['public']['Tables']['자재_드럼기록']['Insert']
 export type 자재_품목기록Insert = Database['public']['Tables']['자재_품목기록']['Insert']

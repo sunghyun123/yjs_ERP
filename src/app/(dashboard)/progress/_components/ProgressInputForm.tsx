@@ -366,9 +366,10 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
 
   return (
     <div className="flex items-start gap-6">
-    {/* 카드를 옆에 띄울 땐 폼을 고정 폭(620px)으로 좁히고 나머지를 카드에 준다 — 사장님 12.21 피드백 ②.
+    {/* 카드를 옆에 띄울 땐 폼을 고정 폭(700px)으로 좁히고 나머지를 카드에 준다 — 사장님 12.21 피드백 ②.
+        (PR-1에서 620px → 배포 후 입력란이 좁다는 피드백으로 700px, 카드 상한도 max-w-3xl로 줄임)
         고정 폭인 이유: w-full로 두면 flex가 폼과 카드를 비율로 같이 줄여 폼 칸이 먼저 깨진다. 카드가 없을 땐 예전 폭 그대로 */}
-    <div className={cn('flex flex-col lg:flex-row gap-0 min-w-0', 카드옆에 ? 'w-[620px] shrink-0' : 'w-full max-w-4xl')}>
+    <div className={cn('flex flex-col lg:flex-row gap-0 min-w-0', 카드옆에 ? 'w-[700px] shrink-0' : 'w-full max-w-4xl')}>
       <div className="flex-1 space-y-5 lg:pr-6">
         {toast && (
           <div className={cn(
@@ -570,7 +571,7 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
 
     {/* 넓은 화면: 공사를 고르면 오른쪽에 그 공사의 카드가 바로 뜬다. 공사이력을 저장·수정하면 이력버전이 바뀌어 다시 읽는다 */}
     {카드옆에 && (
-      <div className="flex-1 min-w-[420px] max-w-4xl">
+      <div className="flex-1 min-w-[420px] max-w-3xl">
         {선택수주Id != null ? (
           <ConstructionCardAside 수주Id={선택수주Id} showToast={showToast} 이력버전={이력목록} />
         ) : (
