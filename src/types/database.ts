@@ -3,7 +3,7 @@
 
 export type 역할타입 = 'admin' | 'user'
 
-import type { EquipmentFunctions, EquipmentTables } from '@/lib/equipment/types'
+import type { EquipmentFunctions, EquipmentTables, Json } from '@/lib/equipment/types'
 
 export type Database = {
   public: {
@@ -632,9 +632,32 @@ export type Database = {
         Update: { gem_링크?: string | null }
         Relationships: []
       }
+      매입계산서: {
+        // 홈택스 원본은 수정·삭제 정책이 없다. 쓰기는 매입계산서_올리기 함수로만 한다.
+        Row: {
+          id: number; 출처: '홈택스' | '수기'; 승인번호: string | null; 작성일자: string; 발급일자: string | null
+          공급자번호: string | null; 상호: string; 공급가액: number; 세액: number; 합계금액: number
+          종류: string; 품목: Json; 비고: string; 생성일: string
+        }
+        Insert: {
+          출처: '홈택스' | '수기'; 승인번호?: string | null; 작성일자: string; 발급일자?: string | null
+          공급자번호?: string | null; 상호: string; 공급가액: number; 세액?: number; 합계금액: number
+          종류: string; 품목?: Json; 비고?: string
+        }
+        Update: Record<string, never>
+        Relationships: []
+      }
+      매입계산서_업로드: {
+        Row: { id: number; 기간시작: string; 기간끝: string; 전체건수: number; 신규건수: number; 생성일: string }
+        Insert: { 기간시작: string; 기간끝: string; 전체건수: number; 신규건수: number }
+        Update: Record<string, never>
+        Relationships: []
+      }
     }
     Views: Record<string, never>
-    Functions: EquipmentFunctions
+    Functions: EquipmentFunctions & {
+      매입계산서_올리기: { Args: { p_계산서들: Json; p_기간시작: string; p_기간끝: string }; Returns: Json }
+    }
     Enums: Record<string, never>
   }
 }
@@ -695,6 +718,8 @@ export type 자재_품목Row     = Database['public']['Tables']['자재_품목']
 export type 자재_품목기록Row = Database['public']['Tables']['자재_품목기록']['Row']
 export type 공사이력카드Row = Database['public']['Tables']['공사이력카드']['Row']
 export type 공사이력카드_설정Row = Database['public']['Tables']['공사이력카드_설정']['Row']
+export type 매입계산서Row = Database['public']['Tables']['매입계산서']['Row']
+export type 매입계산서_업로드Row = Database['public']['Tables']['매입계산서_업로드']['Row']
 export type 자재_드럼Insert     = Database['public']['Tables']['자재_드럼']['Insert']
 export type 자재_드럼기록Insert = Database['public']['Tables']['자재_드럼기록']['Insert']
 export type 자재_품목기록Insert = Database['public']['Tables']['자재_품목기록']['Insert']
