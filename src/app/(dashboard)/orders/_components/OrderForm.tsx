@@ -532,7 +532,7 @@ export function OrderForm({ mode, row, 거래처목록, 공무담당자목록, �
     setDeleting(false)
 
     if (error) {
-      showToast(false, '연결된 투입실적/공사이력이 있어 삭제할 수 없습니다.')
+      showToast(false, '연결된 투입실적/공사이력/매입 계산서가 있어 삭제할 수 없습니다.')
       setDeleteConfirm(false)
       return
     }
@@ -969,7 +969,7 @@ export function OrderForm({ mode, row, 거래처목록, 공무담당자목록, �
                     <AlertTriangle className="size-3.5 shrink-0" />
                     정말 삭제하시겠습니까?
                   </p>
-                  <p className="text-[11px] text-red-600">연결된 투입실적·공사이력이 없는 경우에만 삭제됩니다.</p>
+                  <p className="text-[11px] text-red-600">연결된 투입실적·공사이력·매입 계산서가 없는 경우에만 삭제됩니다.</p>
                   <div className="flex gap-2 pt-1">
                     <Button
                       type="button" size="sm" variant="destructive"
