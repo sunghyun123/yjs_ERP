@@ -5,6 +5,10 @@ export type 역할타입 = 'admin' | 'user'
 
 import type { EquipmentFunctions, EquipmentTables, Json } from '@/lib/equipment/types'
 
+// 매입 계산서 금액이 가는 곳. DB의 check 제약과 같은 목록이다.
+export type 매입분류 = '공사' | '수량배분' | '공용배분' | '공통비' | '투입실적포함'
+export type 매입배분항목 = '3W6W' | '덤프' | '접속' | '크레인'
+
 export type Database = {
   public: {
     Tables: EquipmentTables & {
@@ -647,6 +651,19 @@ export type Database = {
         Update: Record<string, never>
         Relationships: []
       }
+      매입계산서_배정: {
+        // 쓰기는 매입계산서_배정저장 함수로만 한다(합계 검사가 거기에 있다).
+        Row: { id: number; 계산서_id: number; 분류: 매입분류; 배분항목: 매입배분항목 | null; 수주_id: number | null; 금액: number; 메모: string; 생성일: string }
+        Insert: Record<string, never>
+        Update: Record<string, never>
+        Relationships: []
+      }
+      매입거래처_규칙: {
+        Row: { id: number; 공급자번호: string; 상호: string; 분류: Exclude<매입분류, '공사'>; 배분항목: 매입배분항목 | null; 생성일: string }
+        Insert: { 공급자번호: string; 상호: string; 분류: Exclude<매입분류, '공사'>; 배분항목: 매입배분항목 | null }
+        Update: { 분류?: Exclude<매입분류, '공사'>; 배분항목?: 매입배분항목 | null }
+        Relationships: []
+      }
       매입계산서_업로드: {
         Row: { id: number; 기간시작: string; 기간끝: string; 전체건수: number; 신규건수: number; 생성일: string }
         Insert: { 기간시작: string; 기간끝: string; 전체건수: number; 신규건수: number }
@@ -657,6 +674,7 @@ export type Database = {
     Views: Record<string, never>
     Functions: EquipmentFunctions & {
       매입계산서_올리기: { Args: { p_계산서들: Json; p_기간시작: string; p_기간끝: string }; Returns: Json }
+      매입계산서_배정저장: { Args: { p_계산서_id: number; p_배정들: Json }; Returns: number }
     }
     Enums: Record<string, never>
   }
@@ -720,6 +738,8 @@ export type 공사이력카드Row = Database['public']['Tables']['공사이력�
 export type 공사이력카드_설정Row = Database['public']['Tables']['공사이력카드_설정']['Row']
 export type 매입계산서Row = Database['public']['Tables']['매입계산서']['Row']
 export type 매입계산서_업로드Row = Database['public']['Tables']['매입계산서_업로드']['Row']
+export type 매입계산서_배정Row = Database['public']['Tables']['매입계산서_배정']['Row']
+export type 매입거래처_규칙Row = Database['public']['Tables']['매입거래처_규칙']['Row']
 export type 자재_드럼Insert     = Database['public']['Tables']['자재_드럼']['Insert']
 export type 자재_드럼기록Insert = Database['public']['Tables']['자재_드럼기록']['Insert']
 export type 자재_품목기록Insert = Database['public']['Tables']['자재_품목기록']['Insert']

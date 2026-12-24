@@ -147,3 +147,32 @@ describe('매입계산서_배정저장', () => {
     } finally { await db.exec('rollback') }
   })
 })
+
+describe('거래처 규칙과 수기 지출', () => {
+  const 규칙저장 = (분류: string, 배분항목: string | null) => db.query(
+    `insert into public.매입거래처_규칙(공급자번호,상호,분류,배분항목) values ('000-00-00001','가나상사',$1,$2)
+     on conflict (공급자번호) do update set 분류=excluded.분류, 배분항목=excluded.배분항목, 상호=excluded.상호`, [분류, 배분항목])
+
+  it('같은 거래처를 다시 저장하면 규칙이 바뀌고, 짝이 안 맞거나 공사 분류면 거절한다', async () => {
+    await asUser(관리자, async () => {
+      await 규칙저장('공통비', null)
+      await 규칙저장('수량배분', '덤프')
+      expect((await db.query('select 분류, 배분항목 from public.매입거래처_규칙')).rows).toEqual([{ 분류: '수량배분', 배분항목: '덤프' }])
+      await 실패기대(() => 규칙저장('수량배분', null), /매입거래처_규칙_짝/)
+      await 실패기대(() => 규칙저장('공사', null), /check/)
+    })
+    await expect(asUser(직원, () => 규칙저장('공통비', null))).rejects.toThrow(/row-level security/)
+  })
+
+  it('수기 지출을 지우면 배정도 함께 지워지고 기록이 남는다', async () => {
+    await asUser(관리자, async () => {
+      await db.exec("insert into public.매입계산서(출처,작성일자,상호,공급가액,합계금액,종류) values ('수기','2026-01-02','가나단체',500,500,'수기')")
+      await 배정저장(await 첫id(), [{ 분류: '공사', 수주_id: 1, 금액: 500 }])
+      expect((await db.query('delete from public.매입계산서 returning id')).rows).toHaveLength(1)
+      expect(await 개수('매입계산서_배정')).toBe(0)
+      await db.exec('reset role')
+      expect((await db.query("select table_name, operation from public.audit_log where operation='DELETE' order by table_name")).rows)
+        .toEqual([{ table_name: '매입계산서', operation: 'DELETE' }, { table_name: '매입계산서_배정', operation: 'DELETE' }])
+    })
+  })
+})
