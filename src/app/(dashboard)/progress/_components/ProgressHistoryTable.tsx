@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Loader2, CheckCircle2, AlertCircle, Search, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { formatKRW } from '@/lib/format'
+import { format천원, sum천원 } from '@/lib/format'
 import type { 공사이력행 } from '../_types'
 import { HistoryEditSheet, type 이력레코드 } from './이력수정Sheet'
 import { 준공Badge } from './준공Badge'
@@ -65,7 +65,7 @@ export function ProgressHistoryTable({ date_from: initFrom, date_to: initTo, 공
       })
     : rows
 
-  const total = filteredRows.reduce((sum, r) => sum + (r.성과금액 ?? 0), 0)
+  const total천원 = sum천원(filteredRows.map((r) => r.성과금액)) // 천원, 보이는 행의 합
 
   const openEdit = async (row: 공사이력행) => {
     setEditRow(row)
@@ -167,7 +167,7 @@ export function ProgressHistoryTable({ date_from: initFrom, date_to: initTo, 공
                   </td>
                   <td className="px-4 py-2.5 text-sm text-gray-600 tabular-nums">{row.작업일자}</td>
                   <td className="px-4 py-2.5 text-right font-semibold text-gray-800 tabular-nums">
-                    {formatKRW(row.성과금액 ?? 0)}
+                    {format천원(row.성과금액)}
                   </td>
                   <td className="px-4 py-2.5 text-center">
                     <button
@@ -189,7 +189,7 @@ export function ProgressHistoryTable({ date_from: initFrom, date_to: initTo, 공
                   합계 ({filteredRows.length}건){searchQuery.trim() && rows.length !== filteredRows.length && <span className="font-normal text-gray-400 ml-1">/ 전체 {rows.length}건</span>}
                 </td>
                 <td className="px-4 py-2.5 text-right font-bold text-[#1e2d5a] tabular-nums">
-                  {formatKRW(total)}
+                  {total천원.toLocaleString('ko-KR')}
                 </td>
                 <td />
               </tr>

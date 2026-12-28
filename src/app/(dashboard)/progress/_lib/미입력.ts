@@ -16,6 +16,7 @@ import type { Database } from '@/types/database'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import { calc하도적용표시금액 } from '@/app/(dashboard)/orders/_lib/completion'
 import { has준공목표 } from './percent'
+import { to천원 } from '@/lib/format'
 
 export type 미입력수주Row = {
   id: number
@@ -125,6 +126,21 @@ export function build미입력목록(
     완료수,
     제외수,
   }
+}
+
+/**
+ * 화면 표시용 천원. 금액은 표시된 목표 − 표시된 누계로 구한다 — 금액을 따로 반올림하면 한 줄 안에서 뺄셈이 1천원 어긋난다.
+ * 목록에는 |금액| ≥ 1,000원만 오르므로 이렇게 구해도 0이 되거나 부호가 뒤집히지 않는다.
+ */
+export function to천원행(r: Pick<미입력행, '목표' | '누계'>): { 목표: number; 누계: number; 금액: number } {
+  const 목표 = to천원(r.목표)
+  const 누계 = to천원(r.누계)
+  return { 목표, 누계, 금액: 목표 - 누계 }
+}
+
+/** 맨 위 요약(천원) = 아래 표에 보이는 금액의 합 */
+export function sum천원행(rows: Pick<미입력행, '목표' | '누계'>[]): number {
+  return rows.reduce((s, r) => s + to천원행(r).금액, 0)
 }
 
 /**
