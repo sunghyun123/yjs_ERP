@@ -3,7 +3,7 @@
 // 공사이력카드 (2026-12-21, 씽크와이즈 카드 → ERP). 같은 공사의 이력은 어느 행을 눌러도 같은 카드를 본다(수주 1건 = 카드 1장).
 // 읽기 모드가 기본이다 — 사장님이 '한눈에 보는' 화면이 목적이라 입력칸이 늘어서 있으면 읽기 어렵다.
 // 금액·공사시행은 수주·공사이력에서 읽는다(카드에 중복 저장하지 않음, lib/construction-card/card.ts 머리말).
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,12 +11,15 @@ import { Textarea } from '@/components/ui/textarea'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { ExternalLink, Loader2, Pencil, Save, X } from 'lucide-react'
 import { calc하도적용금액 } from '../../orders/_lib/completion'
+import { calc합계, type 투입실적With상세 } from '../../_lib/calc'
 import {
   save카드, 저장실패메시지, 정리,
   type 카드글, type 수주담당, type 시공행,
 } from '@/lib/construction-card/card'
-import { format천원 } from '@/lib/format'
-import type { 공사이력카드Row } from '@/types/database'
+import { format천원, sum천원 } from '@/lib/format'
+import { fetchAllRows } from '@/lib/supabase/fetch-all'
+import { 이력별손익, type 손익칸, type 투입금액 } from '@/lib/construction-card/이력별손익'
+import type { 공사단가Row, 공사이력카드Row } from '@/types/database'
 import { 준공Badge } from './준공Badge'
 import { 보여줄Gem링크 } from '@/lib/construction-card/gem'
 import { 줄나누기 } from '@/lib/construction-card/줄표시'
@@ -53,7 +56,9 @@ async function 불러오기(수주Id: number): Promise<불러오기결과> {
       .select('id, 지중no, 공사명, 공사담당, 수주금액_공급가, 보험료율, 하도전용율, 준공여부, 준공액_공급가, 감독자, 수용가, 수용가_연락처')
       .eq('id', 수주Id).maybeSingle(),
     supabase.from('공사이력카드').select('*').eq('수주_id', 수주Id).maybeSingle(),
-    supabase.from('공사이력').select('id, 작업일자, 성과금액, 작업내용').eq('수주_id', 수주Id).order('작업일자'),
+    supabase.from('공사이력').select('id, 작업일자, 성과금액, 작업내용').eq('수주_id', 수주Id)
+      .eq('준공정산', false) // 매출손익(load성과재료)과 같은 행만 — 다르면 같은 공사의 손익이 화면마다 달라진다
+      .order('작업일자').order('id'),
   ]) as unknown as [
     { data: 수주정보 | null; error: unknown },
     { data: 공사이력카드Row | null; error: unknown },
@@ -137,6 +142,100 @@ async function gem링크읽기(): Promise<string | null> {
   return 보여줄Gem링크(data?.gem_링크)
 }
 
+type 투입결과 = { ok: true; 목록: 투입금액[] } | { ok: false }
+
+// 투입도 카드 본문과 따로 읽고 따로 실패한다. Gem 링크와 달리 실패를 화면에 적는다 —
+// 0원이나 빈칸으로 두면 돈이 안 든 공사처럼 보여 이익이 커 보인다. 단가 0행도 전부 0원으로 계산되므로 실패로 본다.
+// 전 기간을 읽는다(연도로 자르지 않음). 금액 식은 매출손익과 같은 calc합계 하나다.
+async function 투입읽기(수주Id: number): Promise<투입결과> {
+  const supabase = createClient()
+  try {
+    const [투입행, 단가행] = await Promise.all([
+      fetchAllRows('투입실적', (from, to) =>
+        supabase.from('투입실적').select('*, 투입실적상세(투입구분, 주간수량, 야간수량)')
+          .eq('수주_id', 수주Id).order('id').range(from, to)),
+      fetchAllRows('공사단가', (from, to) => supabase.from('공사단가').select('*').order('id').range(from, to)),
+    ]) as unknown as [투입실적With상세[], 공사단가Row[]]
+    if (단가행.length === 0) throw new Error('공사단가가 0행입니다')
+    return { ok: true, 목록: 투입행.map((r) => ({ 투입일: r.투입일, 금액: calc합계(r, 단가행) })) }
+  } catch (error) {
+    console.error('[공사이력카드 투입 조회 실패]', { 수주Id, error })
+    return { ok: false }
+  }
+}
+
+/** 투입·손익 두 칸. 칸이 null이면 아직 모르는 값이라 0이 아니라 대체 글자를 찍는다. */
+function 투입손익칸({ 칸, 대체 }: { 칸: Pick<손익칸, '투입' | '손익' | '투입0원'> | null; 대체: string }) {
+  const 회색 = 칸 == null || 칸.투입0원
+  return (
+    <>
+      <td className={`${숫자칸} ${회색 ? 'text-gray-400' : 'text-gray-600'}`}>
+        {칸 == null ? 대체 : 칸.투입0원 ? '—' : 칸.투입.toLocaleString('ko-KR')}
+      </td>
+      <td className={`${숫자칸} ${회색 ? 'text-gray-400' : 칸.손익 < 0 ? 'text-red-600' : 'text-gray-800'}`}>
+        {칸 == null ? 대체 : 칸.손익.toLocaleString('ko-KR')}
+      </td>
+    </>
+  )
+}
+const 숫자칸 = 'py-1 pl-3 text-right text-xs leading-5 tabular-nums whitespace-nowrap'
+
+// 보기 모드의 공사시행 표: 이력마다 성과·투입·손익(2026-12-28). 나누는 규칙과 합계는 lib/construction-card/이력별손익.ts.
+// 투입 = null이면 읽는 중. 작업내용이 남는 폭을 쓰고 줄바꿈하며, 숫자 칸은 줄어들지 않는다.
+function 공사시행표({ 시공, 투입 }: { 시공: 시공행[]; 투입: 투입결과 | null }) {
+  const 손익 = 투입?.ok ? 이력별손익(시공, 투입.목록) : null
+  const 행들 = 손익 ? 손익.줄.map((줄) => ({ 이력: 줄.이력, 칸: 줄 })) : 시공.map((이력) => ({ 이력, 칸: null }))
+  const 대체 = 투입 == null ? '…' : '—'
+  return (
+    <>
+      {투입?.ok === false && <p className="text-xs text-red-600">투입을 불러오지 못했습니다</p>}
+      {(시공.length > 0 || 손익) && (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-gray-100 text-[11px] text-gray-400">
+              <th className="py-1 pr-2 text-left font-normal whitespace-nowrap">날짜</th>
+              <th className="w-full py-1 text-left font-normal"><span className="max-sm:hidden">작업내용</span></th>
+              {['성과', '투입', '손익'].map((h) => <th key={h} className="py-1 pl-3 text-right font-normal whitespace-nowrap">{h}</th>)}
+            </tr>
+          </thead>
+          <tbody className="align-top">
+            {행들.map(({ 이력, 칸 }) => (
+              <Fragment key={이력.id}>
+                <tr>
+                  <td className="py-1 pr-2 tabular-nums whitespace-nowrap text-gray-500">{짧은날짜(이력.작업일자)}</td>
+                  <td className="py-1 text-gray-800 [overflow-wrap:anywhere]"><span className="max-sm:hidden">{정리(이력.작업내용)}</span></td>
+                  <td className={`${숫자칸} text-gray-600`}>{format천원(이력.성과금액)}</td>
+                  <투입손익칸 칸={칸} 대체={대체} />
+                </tr>
+                {/* 휴대폰 폭에서는 숫자 세 칸이 자리를 다 써 작업내용이 한 글자씩 꺾인다 → 아랫줄로 내린다 */}
+                {정리(이력.작업내용) && (
+                  <tr className="sm:hidden">
+                    <td colSpan={5} className="pb-2 text-gray-800 [overflow-wrap:anywhere]">{정리(이력.작업내용)}</td>
+                  </tr>
+                )}
+              </Fragment>
+            ))}
+            {손익?.남은투입 && (
+              <tr>
+                <td colSpan={2} className="py-1 text-gray-500">이력 입력 전 투입</td>
+                <td className={`${숫자칸} text-gray-400`}>—</td>
+                <투입손익칸 칸={손익.남은투입} 대체={대체} />
+              </tr>
+            )}
+          </tbody>
+          <tfoot>
+            <tr className="border-t border-gray-200 font-semibold">
+              <td colSpan={2} className="py-1 text-gray-700">합계</td>
+              <td className={`${숫자칸} text-gray-800`}>{sum천원(시공.map((s) => s.성과금액)).toLocaleString('ko-KR')}</td>
+              <투입손익칸 칸={손익?.합계 ?? null} 대체={대체} />
+            </tr>
+          </tfoot>
+        </table>
+      )}
+    </>
+  )
+}
+
 // 카드 본문 (호출부가 key={수주Id}로 감싼다 → 공사가 바뀌면 상태가 통째로 새로 시작한다)
 // 이력버전: 옆 입력 폼이 공사이력을 저장·수정할 때마다 바뀌는 값. 바뀌면 카드를 다시 읽어 공사시행 목록을 맞춘다.
 export function ConstructionCardBody({
@@ -155,11 +254,18 @@ export function ConstructionCardBody({
   const [저장중, set저장중] = useState(false)
 
   const [gem링크, setGem링크] = useState<string | null>(null)
+  const [투입, set투입] = useState<투입결과 | null>(null)
 
   useEffect(() => {
     let alive = true
     // setState는 응답 콜백에서만 — 동기 setState 아님
     불러오기(수주Id).then((r) => { if (alive) set결과(r) })
+    return () => { alive = false }
+  }, [수주Id, 다시읽기, 이력버전])
+
+  useEffect(() => {
+    let alive = true
+    투입읽기(수주Id).then((r) => { if (alive) set투입(r) })
     return () => { alive = false }
   }, [수주Id, 다시읽기, 이력버전])
 
@@ -344,25 +450,24 @@ export function ConstructionCardBody({
         </섹션>
       )}
 
-      {/* 공사시행 = 공사이력 행. 날짜·금액은 이력 입력/수정에서, 작업내용만 여기서 고친다 */}
-      {(편집 || 시공.length > 0) && (
+      {/* 공사시행 = 공사이력 행. 날짜·금액은 이력 입력/수정에서, 작업내용만 여기서 고친다.
+          이력이 없어도 투입이 있거나 투입을 못 읽었으면 보인다. 편집 모드는 입력칸이 좁아지지 않게 투입·손익을 뺀다 */}
+      {(편집 || 시공.length > 0 || 투입?.ok === false || (투입?.ok && 투입.목록.some((t) => t.금액 !== 0))) && (
       <섹션 제목={`공사시행 (공사이력 ${시공.length}건)`}>
-        {시공.length === 0 ? (
+        {!편집 ? (
+          <공사시행표 시공={시공} 투입={투입} />
+        ) : 시공.length === 0 ? (
           <p className="text-sm text-gray-300">아직 공사이력이 없습니다.</p>
         ) : (
           <ul className="space-y-1">
             {시공.map((s) => (
               <li key={s.id} className="flex items-start gap-2 text-sm">
                 <span className="w-16 shrink-0 tabular-nums text-gray-500 pt-1">{짧은날짜(s.작업일자)}</span>
-                {편집 ? (
-                  <Input
-                    className="h-8 text-sm flex-1" placeholder="작업내용"
-                    value={작업내용[s.id] ?? ''}
-                    onChange={(e) => set작업내용((m) => ({ ...m, [s.id]: e.target.value }))}
-                  />
-                ) : (
-                  <span className="flex-1 pt-1 text-gray-800">{정리(s.작업내용)}</span>
-                )}
+                <Input
+                  className="h-8 text-sm flex-1" placeholder="작업내용"
+                  value={작업내용[s.id] ?? ''}
+                  onChange={(e) => set작업내용((m) => ({ ...m, [s.id]: e.target.value }))}
+                />
                 <span className="shrink-0 tabular-nums text-xs text-gray-400 pt-1.5">{format천원(s.성과금액)}</span>
               </li>
             ))}
