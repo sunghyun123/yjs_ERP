@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
-import { save카드, 정리, 바뀐칸, 바뀐시공, 저장실패메시지, 천원, type 카드글, type 수주담당, type 카드저장입력 } from './card'
+import { save카드, 정리, 바뀐칸, 바뀐시공, 저장실패메시지, type 카드글, type 수주담당, type 카드저장입력 } from './card'
 
 type 호출 = { table: string; op: 'insert' | 'update'; values: unknown; eq: [string, unknown][] }
 
@@ -122,13 +122,5 @@ describe('저장실패메시지', () => {
   it('단계별로 무엇이 안 됐는지 말한다', () => {
     expect(저장실패메시지({ ok: false, reason: 'not-updated', 단계: '수주' })).toContain('감독자·수용가')
     expect(저장실패메시지({ ok: false, reason: 'error', 단계: '공사이력' })).toContain('공사시행')
-  })
-})
-
-describe('천원', () => {
-  it('천원 버림, 부동소수 오차로 1천원이 깎이지 않는다, null은 —', () => {
-    expect(천원(49_303_999)).toBe('49,303천원')
-    expect(천원(39_386_000 - 1e-7)).toBe('39,386천원')
-    expect(천원(null)).toBe('—')
   })
 })

@@ -135,9 +135,3 @@ export function 저장실패메시지(r: Extract<카드저장결과, { ok: false
     ? `${대상}이(가) 저장되지 않았습니다 (권한이 없거나 이미 삭제됨).`
     : `${대상} 저장에 실패했습니다.`
 }
-
-/** 카드 금액 표기: 천원 버림(옛 씽크와이즈 카드와 같은 규칙). 원 단위로 먼저 반올림해 부동소수 오차가 1천원을 깎지 않게 한다. */
-export function 천원(원: number | null): string {
-  if (원 == null) return '—'
-  return `${new Intl.NumberFormat('ko-KR').format(Math.floor(Math.round(원) / 1000))}천원`
-}

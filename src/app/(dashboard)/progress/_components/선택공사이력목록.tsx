@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { formatKRW } from '@/lib/format'
+import { format천원 } from '@/lib/format'
 import { paginate } from '../_lib/pagination'
 import type { 이력레코드 } from './이력수정Sheet'
 
@@ -38,7 +38,7 @@ export function SelectedHistoryList({
                 onClick={() => onRowClick(rec)}
               >
                 <td className="px-3 py-2 text-gray-600 tabular-nums">{rec.작업일자}</td>
-                <td className="px-3 py-2 text-right font-semibold text-gray-800 tabular-nums">{formatKRW(rec.성과금액 ?? 0)}</td>
+                <td className="px-3 py-2 text-right font-semibold text-gray-800 tabular-nums">{format천원(rec.성과금액)}</td>
               </tr>
             ))}
           </tbody>

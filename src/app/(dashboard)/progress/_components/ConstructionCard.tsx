@@ -12,9 +12,10 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '
 import { ExternalLink, Loader2, Pencil, Save, X } from 'lucide-react'
 import { calc하도적용금액 } from '../../orders/_lib/completion'
 import {
-  save카드, 저장실패메시지, 천원, 정리,
+  save카드, 저장실패메시지, 정리,
   type 카드글, type 수주담당, type 시공행,
 } from '@/lib/construction-card/card'
+import { format천원 } from '@/lib/format'
 import type { 공사이력카드Row } from '@/types/database'
 import { 준공Badge } from './준공Badge'
 import { 보여줄Gem링크 } from '@/lib/construction-card/gem'
@@ -183,9 +184,9 @@ export function ConstructionCardBody({
   const 접수일 = 정리(카드?.시공통보_접수일)
   const 접수줄: { 라벨: string; 값: string; 굵게?: boolean }[] = []
   if (접수일) 접수줄.push({ 라벨: '시공통보 접수', 값: 짧은날짜(접수일) })
-  if (수주.수주금액_공급가 != null) 접수줄.push({ 라벨: '공급가액', 값: 천원(수주.수주금액_공급가) })
-  if (영전사금액 != null) 접수줄.push({ 라벨: '영전사 금액', 값: 천원(영전사금액), 굵게: true })
-  if (수주.준공여부 && 수주.준공액_공급가 != null) 접수줄.push({ 라벨: '준공액', 값: 천원(수주.준공액_공급가) })
+  if (수주.수주금액_공급가 != null) 접수줄.push({ 라벨: '공급가액', 값: format천원(수주.수주금액_공급가) })
+  if (영전사금액 != null) 접수줄.push({ 라벨: '영전사 금액', 값: format천원(영전사금액), 굵게: true })
+  if (수주.준공여부 && 수주.준공액_공급가 != null) 접수줄.push({ 라벨: '준공액', 값: format천원(수주.준공액_공급가) })
   const 공사개요 = 정리(카드?.공사개요)
   const 진행사항 = 정리(카드?.진행사항)
   const 향후계획 = 정리(카드?.향후계획)
@@ -272,13 +273,13 @@ export function ConstructionCardBody({
             <dt className="text-gray-400 self-center">시공통보 접수</dt>
             <dd><Input type="date" className="h-8 text-sm w-44" {...글칸('시공통보_접수일')} /></dd>
             <dt className="text-gray-400">공급가액</dt>
-            <dd className="text-gray-800 tabular-nums">{천원(수주.수주금액_공급가)}</dd>
+            <dd className="text-gray-800 tabular-nums">{format천원(수주.수주금액_공급가)}</dd>
             <dt className="text-gray-400">영전사 금액</dt>
-            <dd className="font-semibold text-gray-900 tabular-nums">{천원(영전사금액)}</dd>
+            <dd className="font-semibold text-gray-900 tabular-nums">{format천원(영전사금액)}</dd>
             {수주.준공여부 && (
               <>
                 <dt className="text-gray-400">준공액</dt>
-                <dd className="text-gray-800 tabular-nums">{천원(수주.준공액_공급가)}</dd>
+                <dd className="text-gray-800 tabular-nums">{format천원(수주.준공액_공급가)}</dd>
               </>
             )}
           </dl>
@@ -362,7 +363,7 @@ export function ConstructionCardBody({
                 ) : (
                   <span className="flex-1 pt-1 text-gray-800">{정리(s.작업내용)}</span>
                 )}
-                <span className="shrink-0 tabular-nums text-xs text-gray-400 pt-1.5">{천원(s.성과금액)}</span>
+                <span className="shrink-0 tabular-nums text-xs text-gray-400 pt-1.5">{format천원(s.성과금액)}</span>
               </li>
             ))}
           </ul>
@@ -405,7 +406,7 @@ export function ConstructionCardAside({
   return (
     <aside className="bg-white rounded-xl shadow-sm p-5 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] overflow-y-auto">
       <div className="flex items-center mb-3">
-        <p className="text-sm font-semibold text-gray-900">공사이력카드</p>
+        <p className="text-sm font-semibold text-gray-900">공사이력카드 <span className="ml-1 text-xs font-normal text-gray-500">단위: 천원</span></p>
         {onClose && (
           <button type="button" onClick={onClose} className="ml-auto text-gray-400 hover:text-gray-700" aria-label="카드 닫기">
             <X className="size-4" />
@@ -425,7 +426,7 @@ export function ConstructionCardSheet({
     <Sheet open={수주Id != null} onOpenChange={(open) => { if (!open) onClose() }}>
       <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto">
         <SheetHeader>
-          <SheetTitle>공사이력카드</SheetTitle>
+          <SheetTitle>공사이력카드 <span className="ml-1 text-xs font-normal text-gray-500">단위: 천원</span></SheetTitle>
           <SheetDescription className="sr-only">선택한 공사의 접수·연락처·진행사항·공사시행·향후계획</SheetDescription>
         </SheetHeader>
         <div className="px-4 pb-6">

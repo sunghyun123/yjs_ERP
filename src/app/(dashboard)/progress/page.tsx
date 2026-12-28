@@ -67,8 +67,9 @@ export default async function Page({
 
   return (
     <div className="p-4 md:p-6">
-      <div className="mb-5">
+      <div className="mb-5 flex items-baseline justify-between gap-3">
         <h1 className="text-xl font-semibold text-gray-900">공사이력</h1>
+        <span className="text-sm text-gray-500">단위: 천원</span>
       </div>
 
       <div className="flex gap-1 mb-5 bg-gray-100 p-1 rounded-lg w-fit">

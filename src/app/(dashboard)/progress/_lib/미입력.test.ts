@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { build미입력목록, type 미입력수주Row } from './미입력'
+import { build미입력목록, sum천원행, to천원행, type 미입력수주Row } from './미입력'
 
 const 수주 = (over: Partial<미입력수주Row> & { id: number }): 미입력수주Row => ({
   지중no: `JG26-${String(over.id).padStart(3, '0')}`,
@@ -97,5 +97,22 @@ describe('build미입력목록', () => {
     )
     expect(r.남은.map(x => x.수주_id)).toEqual([2, 1])
     expect(r.기성만.map(x => x.지중no)).toEqual(['JY26-001', 'JY26-002'])
+  })
+})
+
+describe('천원 표시', () => {
+  it('금액 = 표시된 목표 − 표시된 누계(따로 반올림하면 한 줄 안에서 1천원 어긋난다)', () => {
+    // 원 차이는 4,800 → 5지만, 화면에는 10 − 6 = 4로 보여야 한다
+    expect(to천원행({ 목표: 10_400, 누계: 5_600 })).toEqual({ 목표: 10, 누계: 6, 금액: 4 })
+  })
+  it('목록에 오르는 최소 차이(1,000원)에서도 0이 되지 않는다', () => {
+    for (const 누계 of [0, 499, 500, 999]) {
+      expect(to천원행({ 목표: 누계 + 1_000, 누계 }).금액).toBe(1)
+      expect(to천원행({ 목표: 누계, 누계: 누계 + 1_000 }).금액).toBe(-1)
+    }
+  })
+  it('요약은 표에 보이는 금액의 합', () => {
+    expect(sum천원행([{ 목표: 10_400, 누계: 5_600 }, { 목표: 3_000, 누계: 0 }])).toBe(7)
+    expect(sum천원행([])).toBe(0)
   })
 })

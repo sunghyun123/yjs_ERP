@@ -27,13 +27,17 @@ export function MoneyInput({
   }
 
   return (
-    <Input
-      value={display}
-      onChange={handleChange}
-      placeholder={placeholder ?? '0'}
-      inputMode="numeric"
-      className={className}
-    />
+    <div className="relative">
+      <Input
+        value={display}
+        onChange={handleChange}
+        placeholder={placeholder ?? '0'}
+        inputMode="numeric"
+        className={cn('pr-7', className)}
+      />
+      {/* 화면의 다른 금액은 천원인데 입력칸만 원이라, 칸에 단위를 적어 1,000배 오입력을 막는다 */}
+      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-400 pointer-events-none">원</span>
+    </div>
   )
 }
 

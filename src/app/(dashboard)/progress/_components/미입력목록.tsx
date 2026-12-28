@@ -1,6 +1,8 @@
 import Link from 'next/link'
-import { formatEok, formatKRW, formatPercent } from '@/lib/format'
-import type { 미입력목록 as 목록, 미입력행 } from '../_lib/미입력'
+import { format천원, formatPercent } from '@/lib/format'
+import { sum천원행, to천원행, type 미입력목록 as 목록, type 미입력행 } from '../_lib/미입력'
+
+const 쉼표 = (n: number) => n.toLocaleString('ko-KR')
 
 function 입력링크(수주_id: number) {
   // 입력 탭(기본 탭)이 이 공사를 골라 연다 — page.tsx의 default수주Id
@@ -30,13 +32,13 @@ function 이력표({ rows, 금액머리 }: { rows: 미입력행[]; 금액머리:
               </td>
               <td className="px-3 py-2">{r.공사명}</td>
               <td className="px-3 py-2">{r.준공일}</td>
-              <td className="px-3 py-2 text-right">{formatKRW(r.목표)}</td>
+              <td className="px-3 py-2 text-right">{쉼표(to천원행(r).목표)}</td>
               <td className="px-3 py-2 text-right">
-                {formatKRW(r.누계)}
+                {쉼표(to천원행(r).누계)}
                 {r.목표 > 0 && <span className="ml-1 text-gray-400">({formatPercent((r.누계 / r.목표) * 100)})</span>}
               </td>
               <td className="px-3 py-2 text-right">{r.이력수}</td>
-              <td className="px-3 py-2 text-right font-medium">{formatKRW(r.금액)}</td>
+              <td className="px-3 py-2 text-right font-medium">{쉼표(to천원행(r).금액)}</td>
             </tr>
           ))}
         </tbody>
@@ -50,8 +52,8 @@ export function 미입력목록({ data }: { data: 목록 }) {
     <div className="space-y-6">
       <div className="rounded-xl border border-gray-200 bg-white p-4 text-sm text-gray-700 space-y-1">
         <p>
-          남은 입력 금액 <b>{formatEok(data.남은합)}</b> ({data.남은.length}건) · 입력 초과{' '}
-          <b className="text-red-600">{formatEok(data.초과합)}</b> ({data.초과.length}건) · 다 입력함 {data.완료수}건
+          남은 입력 금액 <b>{쉼표(sum천원행(data.남은))}</b> ({data.남은.length}건) · 입력 초과{' '}
+          <b className="text-red-600">{쉼표(sum천원행(data.초과))}</b> ({data.초과.length}건) · 다 입력함 {data.완료수}건
         </p>
         <p className="text-gray-500">
           목표 = 준공액 × (1 − 보험료율) × 하도전용율. 입력 초과는 남은 금액과 상계하지 않습니다.
@@ -90,7 +92,7 @@ export function 미입력목록({ data }: { data: 목록 }) {
                       <Link href={입력링크(r.수주_id)} className="text-blue-600 hover:underline">{r.지중no}</Link>
                     </td>
                     <td className="px-3 py-2">{r.공사명}</td>
-                    <td className="px-3 py-2 text-right">{formatKRW(r.기성누계)}</td>
+                    <td className="px-3 py-2 text-right">{format천원(r.기성누계)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Loader2, Save, Search, ChevronDown, X as XIcon, CheckCircle2, AlertCircle, IdCard } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { formatKRW } from '@/lib/format'
+import { format천원, sum천원, to천원 } from '@/lib/format'
 import { todayKST } from '@/lib/kst'
 import { useComboboxKeyboard } from '@/hooks/useComboboxKeyboard'
 import type { 수주목록항목, 공사이력행 } from '../_types'
@@ -187,6 +187,8 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
     () => 이력목록.reduce((s, r) => s + (r.성과금액 ?? 0), 0),
     [이력목록],
   )
+  // 표시용(천원). 옆 카드·아래 목록의 행을 더한 값과 같아야 해서 반올림된 행을 더한다. 달성률·저장은 위의 원 값을 쓴다.
+  const 누계천원 = useMemo(() => sum천원(이력목록.map((r) => r.성과금액)), [이력목록])
   const 최근작업일자 = useMemo(
     () => 이력목록.reduce<string | null>((max, r) => (max == null || r.작업일자 > max ? r.작업일자 : max), null),
     [이력목록],
@@ -404,7 +406,7 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
                 </div>
                 <div>
                   <span className="text-gray-400 text-xs block">누계 성과금액</span>
-                  <span className="font-semibold text-green-700">{formatKRW(누계성과금액)}</span>
+                  <span className="font-semibold text-green-700">{누계천원.toLocaleString('ko-KR')}</span>
                 </div>
                 <div>
                   <span className="text-gray-400 text-xs block">현재 공정 달성률</span>
@@ -507,7 +509,7 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
           {성과금액 != null && (
             <div className="mt-2 pt-2 border-t border-gray-100">
               <p className="text-[10px] text-gray-400 mb-0.5">이번 증분 금액</p>
-              <p className="text-base font-semibold text-gray-800">{formatKRW(성과금액)}</p>
+              <p className="text-base font-semibold text-gray-800">{format천원(성과금액)}</p>
             </div>
           )}
         </div>
@@ -516,7 +518,7 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
           <p className="text-[10px] text-blue-300 mb-3">저장 후 전체 누계</p>
           <div className="flex justify-between text-sm mb-2">
             <span className="text-blue-200">성과금액</span>
-            <span className="text-white font-semibold">{formatKRW(저장후누계)}</span>
+            <span className="text-white font-semibold">{(누계천원 + to천원(성과금액 ?? 0)).toLocaleString('ko-KR')}</span>
           </div>
           <div className="flex justify-between">
             <span className="text-blue-200 text-sm">공정 달성률</span>
@@ -531,18 +533,18 @@ export function ProgressInputForm({ 수주목록, 공무담당자목록, default
             {/* 준공을 찍으면 같은 공사의 % 의미가 바뀐다(PR-D) — 어느 금액이 100%인지 늘 보이게 한다 */}
             <div className="flex justify-between text-gray-500">
               <span>% 기준 금액 ({입력기준.기준} 기준)</span>
-              <span className="font-medium">{formatKRW(입력기준.금액)}</span>
+              <span className="font-medium">{format천원(입력기준.금액)}</span>
             </div>
             {선택수주?.수주금액_공급가 != null && (
               <div className="flex justify-between text-gray-400">
                 <span>수주금액</span>
-                <span>{formatKRW(선택수주.수주금액_공급가)}</span>
+                <span>{format천원(선택수주.수주금액_공급가)}</span>
               </div>
             )}
             {입력기준.기준 === '준공액' && 선택수주?.준공액_공급가 != null && (
               <div className="flex justify-between text-gray-400">
                 <span>준공액</span>
-                <span>{formatKRW(선택수주.준공액_공급가)}</span>
+                <span>{format천원(선택수주.준공액_공급가)}</span>
               </div>
             )}
           </div>
