@@ -58,7 +58,7 @@ async function 불러오기(수주Id: number): Promise<불러오기결과> {
     supabase.from('공사이력카드').select('*').eq('수주_id', 수주Id).maybeSingle(),
     supabase.from('공사이력').select('id, 작업일자, 성과금액, 작업내용').eq('수주_id', 수주Id)
       .eq('준공정산', false) // 매출손익(load성과재료)과 같은 행만 — 다르면 같은 공사의 손익이 화면마다 달라진다
-      .order('작업일자').order('id'),
+      .order('작업일자', { ascending: false }).order('id', { ascending: false }), // 최근 이력이 위(사용자 요청 2026-12-28)
   ]) as unknown as [
     { data: 수주정보 | null; error: unknown },
     { data: 공사이력카드Row | null; error: unknown },
@@ -184,7 +184,8 @@ const 숫자칸 = 'py-1 pl-3 text-right text-xs leading-5 tabular-nums whitespac
 // 투입 = null이면 읽는 중. 작업내용이 남는 폭을 쓰고 줄바꿈하며, 숫자 칸은 줄어들지 않는다.
 function 공사시행표({ 시공, 투입 }: { 시공: 시공행[]; 투입: 투입결과 | null }) {
   const 손익 = 투입?.ok ? 이력별손익(시공, 투입.목록) : null
-  const 행들 = 손익 ? 손익.줄.map((줄) => ({ 이력: 줄.이력, 칸: 줄 })) : 시공.map((이력) => ({ 이력, 칸: null }))
+  // 이력별손익은 날짜 오름차순으로 돌려준다 → 최근 이력이 위로 오게 뒤집는다(읽는 중에 보이는 시공 순서와 같다)
+  const 행들 = 손익 ? 손익.줄.map((줄) => ({ 이력: 줄.이력, 칸: 줄 })).reverse() : 시공.map((이력) => ({ 이력, 칸: null }))
   const 대체 = 투입 == null ? '…' : '—'
   return (
     <>
@@ -199,6 +200,14 @@ function 공사시행표({ 시공, 투입 }: { 시공: 시공행[]; 투입: 투�
             </tr>
           </thead>
           <tbody className="align-top">
+            {/* 마지막 이력보다 늦은 투입이라 최신순에서는 맨 위 */}
+            {손익?.남은투입 && (
+              <tr>
+                <td colSpan={2} className="py-1 text-gray-500">이력 입력 전 투입</td>
+                <td className={`${숫자칸} text-gray-400`}>—</td>
+                <투입손익칸 칸={손익.남은투입} 대체={대체} />
+              </tr>
+            )}
             {행들.map(({ 이력, 칸 }) => (
               <Fragment key={이력.id}>
                 <tr>
@@ -215,13 +224,6 @@ function 공사시행표({ 시공, 투입 }: { 시공: 시공행[]; 투입: 투�
                 )}
               </Fragment>
             ))}
-            {손익?.남은투입 && (
-              <tr>
-                <td colSpan={2} className="py-1 text-gray-500">이력 입력 전 투입</td>
-                <td className={`${숫자칸} text-gray-400`}>—</td>
-                <투입손익칸 칸={손익.남은투입} 대체={대체} />
-              </tr>
-            )}
           </tbody>
           <tfoot>
             <tr className="border-t border-gray-200 font-semibold">
