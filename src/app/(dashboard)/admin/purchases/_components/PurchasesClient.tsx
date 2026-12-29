@@ -7,11 +7,13 @@ import { 달상태판정, type 달상태 } from '@/lib/purchase-invoice/month-st
 import { 계산서판정, 상태들, 상태별합계, 처리율, type 계산서상태 } from '@/lib/purchase-invoice/status'
 import type { 매입거래처_규칙Row, 매입계산서_배정Row, 매입계산서_업로드Row, 매입계산서Row } from '@/types/database'
 import { 손입력공사들 } from '@/lib/purchase-invoice/손입력공사'
+import { 의심기준만들기, 지정의심찾기 } from '@/lib/purchase-invoice/지정의심'
 import type { 자재외주행 } from '../../../_lib/투입모음'
 import { AssignDialog } from './AssignDialog'
 import { ManualExpenseDialog } from './ManualExpenseDialog'
 import { HandEnteredTab } from './HandEnteredTab'
 import { RulesTab } from './RulesTab'
+import { SuspectTab } from './SuspectTab'
 import { UploadPanel } from './UploadPanel'
 import { 상태색, 지정요약, 품목요약, type 공사 } from './labels'
 
@@ -32,7 +34,7 @@ interface Props {
 }
 
 export function PurchasesClient({ 계산서들, 업로드들, 배정들, 규칙들, 공사들, 자재외주행들, 이번달 }: Props) {
-  const [탭, set탭] = useState<'계산서' | '규칙' | '손입력'>('계산서')
+  const [탭, set탭] = useState<'계산서' | '의심' | '규칙' | '손입력'>('계산서')
   const [달, set달] = useState(이번달)
   const [볼상태, set볼상태] = useState<계산서상태[]>(['미확인', '확인 필요'])
   const [고른id, set고른id] = useState<number | null>(null)
@@ -44,6 +46,9 @@ export function PurchasesClient({ 계산서들, 업로드들, 배정들, 규칙�
   const 판정된것 = useMemo(() => 계산서판정(계산서들, 배정들, 규칙들, 공사들), [계산서들, 배정들, 규칙들, 공사들])
 
   const 손입력목록 = useMemo(() => 손입력공사들(자재외주행들, 계산서들, 배정들), [자재외주행들, 계산서들, 배정들])
+
+  const 의심기준 = useMemo(() => 의심기준만들기(공사들), [공사들])
+  const 의심 = useMemo(() => 지정의심찾기(판정된것, 의심기준), [판정된것, 의심기준])
 
   const 자동건수 = useMemo(() => {
     const m = new Map<string, number>()
@@ -68,8 +73,8 @@ export function PurchasesClient({ 계산서들, 업로드들, 배정들, 규칙�
     <div className="space-y-5">
       <UploadPanel 저장된승인번호={저장된승인번호} />
 
-      <div className="flex gap-2">
-        {([['계산서', '계산서'], ['규칙', `거래처 규칙 (${규칙들.length})`], ['손입력', `계산서 없는 외주비 (${손입력목록.length})`]] as const).map(([값, 글]) => (
+      <div className="flex flex-wrap gap-2">
+        {([['계산서', '계산서'], ['의심', `지정 확인 (${의심.건수})`], ['규칙', `거래처 규칙 (${규칙들.length})`], ['손입력', `계산서 없는 외주비 (${손입력목록.length})`]] as const).map(([값, 글]) => (
           <button
             key={값} type="button" aria-pressed={탭 === 값} onClick={() => set탭(값)}
             className={cn('rounded-md px-3 py-1.5 text-sm font-medium', 탭 === 값 ? 'bg-gray-900 text-white' : 'bg-white text-gray-600 shadow-sm')}
@@ -78,6 +83,8 @@ export function PurchasesClient({ 계산서들, 업로드들, 배정들, 규칙�
           </button>
         ))}
       </div>
+
+      {탭 === '의심' && <SuspectTab 의심={의심} 공사맵={공사맵} onPick={set고른id} />}
 
       {탭 === '규칙' && <RulesTab 규칙들={규칙들} 자동건수={자동건수} />}
 
@@ -163,7 +170,7 @@ export function PurchasesClient({ 계산서들, 업로드들, 배정들, 규칙�
 
       {고른것 && (
         <AssignDialog
-          key={고른것.id} 계산서={고른것} 공사들={공사들}
+          key={고른것.id} 계산서={고른것} 공사들={공사들} 계산서들={판정된것} 의심기준={의심기준}
           함께바뀔건수={판정된것.filter((r) => r.id !== 고른것.id && r.공급자번호 === 고른것.공급자번호 && (r.상태 === '미확인' || r.상태 === '자동')).length}
           onClose={() => set고른id(null)}
         />
