@@ -4,7 +4,7 @@
  *   2025년까지: 투입 = calc합계(수량 × 단가 + 관리비 6% + 손으로 적은 외주·기타재료비)
  *   2026년부터: 투입 = calc합계(수량 × 단가 + 관리비 6%) + 자재·외주
  * 자재·외주는 DB 함수 자재외주_집계가 공사마다 '지정한 계산서'와 '손 입력' 중 큰 쪽을 골라 돌려준 값이다.
- * 설계: docs/superpowers/specs/2026-12-29-project-profit-design.md 0장
+ * 정한 이유: PROGRESS.md '매입 계산서와 투입'
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, 공사단가Row } from '@/types/database'
