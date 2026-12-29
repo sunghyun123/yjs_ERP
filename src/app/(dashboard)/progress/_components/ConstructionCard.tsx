@@ -11,7 +11,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { ExternalLink, Loader2, Pencil, Save, X } from 'lucide-react'
 import { calc하도적용금액 } from '../../orders/_lib/completion'
-import { calc합계, type 투입실적With상세 } from '../../_lib/calc'
+import type { 투입실적With상세 } from '../../_lib/calc'
+import { load자재외주, 투입모으기 } from '../../_lib/투입모음'
 import {
   save카드, 저장실패메시지, 정리,
   type 카드글, type 수주담당, type 시공행,
@@ -142,22 +143,33 @@ async function gem링크읽기(): Promise<string | null> {
   return 보여줄Gem링크(data?.gem_링크)
 }
 
-type 투입결과 = { ok: true; 목록: 투입금액[] } | { ok: false }
+type 투입결과 = { ok: true; 목록: 투입금액[]; 자재외주원: number; 자재외주출처: '계산서' | '손 입력' } | { ok: false }
 
 // 투입도 카드 본문과 따로 읽고 따로 실패한다. Gem 링크와 달리 실패를 화면에 적는다 —
 // 0원이나 빈칸으로 두면 돈이 안 든 공사처럼 보여 이익이 커 보인다. 단가 0행도 전부 0원으로 계산되므로 실패로 본다.
-// 전 기간을 읽는다(연도로 자르지 않음). 금액 식은 매출손익과 같은 calc합계 하나다.
+// 전 기간을 읽는다(연도로 자르지 않음). 금액은 매출손익과 같은 투입모으기를 거친다.
+// 자재·외주를 못 읽어도 전체를 실패로 본다. 빼고 보이면 이익이 커 보인다.
 async function 투입읽기(수주Id: number): Promise<투입결과> {
   const supabase = createClient()
   try {
-    const [투입행, 단가행] = await Promise.all([
+    const [투입행, 단가행, 자재외주] = await Promise.all([
       fetchAllRows('투입실적', (from, to) =>
         supabase.from('투입실적').select('*, 투입실적상세(투입구분, 주간수량, 야간수량)')
           .eq('수주_id', 수주Id).order('id').range(from, to)),
       fetchAllRows('공사단가', (from, to) => supabase.from('공사단가').select('*').order('id').range(from, to)),
-    ]) as unknown as [투입실적With상세[], 공사단가Row[]]
+      load자재외주(supabase),
+    ])
     if (단가행.length === 0) throw new Error('공사단가가 0행입니다')
-    return { ok: true, 목록: 투입행.map((r) => ({ 투입일: r.투입일, 금액: calc합계(r, 단가행) })) }
+    const 행 = 자재외주.행.filter((r) => r.수주_id === 수주Id)
+    const 투입들 = 투입모으기({
+      투입실적: 투입행 as unknown as 투입실적With상세[], 단가목록: 단가행 as unknown as 공사단가Row[], 자재외주: { 행 },
+    })
+    return {
+      ok: true,
+      목록: 투입들.filter((r) => r.종류 === '투입실적').map((r) => ({ 투입일: r.날짜, 금액: r.금액 })),
+      자재외주원: 투입들.filter((r) => r.종류 === '자재외주').reduce((s, r) => s + r.금액, 0),
+      자재외주출처: 행[0]?.출처 === '손입력' ? '손 입력' : '계산서', // 공사마다 한쪽만 온다
+    }
   } catch (error) {
     console.error('[공사이력카드 투입 조회 실패]', { 수주Id, error })
     return { ok: false }
@@ -183,7 +195,7 @@ const 숫자칸 = 'py-1 pl-3 text-right text-xs leading-5 tabular-nums whitespac
 // 보기 모드의 공사시행 표: 이력마다 성과·투입·손익(2026-12-28). 나누는 규칙과 합계는 lib/construction-card/이력별손익.ts.
 // 투입 = null이면 읽는 중. 작업내용이 남는 폭을 쓰고 줄바꿈하며, 숫자 칸은 줄어들지 않는다.
 function 공사시행표({ 시공, 투입 }: { 시공: 시공행[]; 투입: 투입결과 | null }) {
-  const 손익 = 투입?.ok ? 이력별손익(시공, 투입.목록) : null
+  const 손익 = 투입?.ok ? 이력별손익(시공, 투입.목록, 투입.자재외주원) : null
   // 이력별손익은 날짜 오름차순으로 돌려준다 → 최근 이력이 위로 오게 뒤집는다(읽는 중에 보이는 시공 순서와 같다)
   const 행들 = 손익 ? 손익.줄.map((줄) => ({ 이력: 줄.이력, 칸: 줄 })).reverse() : 시공.map((이력) => ({ 이력, 칸: null }))
   const 대체 = 투입 == null ? '…' : '—'
@@ -224,6 +236,13 @@ function 공사시행표({ 시공, 투입 }: { 시공: 시공행[]; 투입: 투�
                 )}
               </Fragment>
             ))}
+            {투입?.ok && 손익?.자재외주 && (
+              <tr className="border-t border-gray-100">
+                <td colSpan={2} className="py-1 text-gray-500">자재·외주({투입.자재외주출처})</td>
+                <td className={`${숫자칸} text-gray-400`}>—</td>
+                <투입손익칸 칸={손익.자재외주} 대체={대체} />
+              </tr>
+            )}
           </tbody>
           <tfoot>
             <tr className="border-t border-gray-200 font-semibold">
@@ -454,7 +473,7 @@ export function ConstructionCardBody({
 
       {/* 공사시행 = 공사이력 행. 날짜·금액은 이력 입력/수정에서, 작업내용만 여기서 고친다.
           이력이 없어도 투입이 있거나 투입을 못 읽었으면 보인다. 편집 모드는 입력칸이 좁아지지 않게 투입·손익을 뺀다 */}
-      {(편집 || 시공.length > 0 || 투입?.ok === false || (투입?.ok && 투입.목록.some((t) => t.금액 !== 0))) && (
+      {(편집 || 시공.length > 0 || 투입?.ok === false || (투입?.ok && (투입.자재외주원 !== 0 || 투입.목록.some((t) => t.금액 !== 0)))) && (
       <섹션 제목={`공사시행 (공사이력 ${시공.length}건)`}>
         {!편집 ? (
           <공사시행표 시공={시공} 투입={투입} />

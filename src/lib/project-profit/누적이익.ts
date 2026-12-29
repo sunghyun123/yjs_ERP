@@ -3,13 +3,12 @@
 //
 // 기준일 전: 지금 방식(calc합계, 고정단가). 기준일부터: 실제 급여와 계산서.
 // 계산서를 안 올렸거나 급여를 안 적은 달은 성과와 비용을 함께 뺀다(비용 0원이 이익으로 보이지 않게).
-import { calc합계, type 투입실적With상세 } from '@/app/(dashboard)/_lib/calc'
+import { calc합계, 계산서기준일 as 기준일, type 투입실적With상세 } from '@/app/(dashboard)/_lib/calc'
 import { 달상태판정, type 달상태, type 업로드기간 } from '@/lib/purchase-invoice/month-status'
 import { 처리율 } from '@/lib/purchase-invoice/status'
 import type { 공사단가Row, 월급여Row } from '@/types/database'
 import { 비용칸, 비용합, 빈비용, 한달배분, type 공사비용, type 배분계산서, type 한달배분결과 } from './배분'
 
-export const 기준일 = '2026-10-01'
 /** 처리율이 이보다 낮은 달은 '계산서 미지정 있음'을 붙인다 */
 export const 처리율기준 = 90
 
@@ -44,7 +43,7 @@ export type 공사이익 = {
   /** 계산할 수 있는 달이 하나도 없으면 null. 화면은 '—' */
   공사이익: number | null
   직접비뺀이익: number | null
-  /** 9월까지는 단가 기준 */
+  /** 기준일 전(고정단가) 금액이 섞여 있다 */
   단가기준포함: boolean
   /** 이 공사의 성과·투입·계산서가 있는데 누적에서 빠진 달 */
   빠진달: string[]

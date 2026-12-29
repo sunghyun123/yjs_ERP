@@ -1,44 +1,39 @@
+import { unstable_rethrow } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { calc합계, type 투입실적With상세 } from '../_lib/calc'
 import type { load성과재료 } from '../_lib/성과재료'
 import type { load연간투입원가재료 } from '../_lib/dashboard-data'
+import { aggregate공사별손익 } from '../_lib/공사별손익'
+import { 계산서표시만들기, type 자재외주 } from '../_lib/투입모음'
+import { formatKST } from '@/lib/kst'
 import { ProfitChart } from './ProfitChart'
+import { 집계실패 } from './집계실패'
 
 export async function ProfitChartSection({
   성과재료Promise,
   투입원가재료Promise,
+  자재외주Promise,
+  now,
 }: {
   성과재료Promise: ReturnType<typeof load성과재료>
   투입원가재료Promise: ReturnType<typeof load연간투입원가재료>
+  자재외주Promise: Promise<자재외주>
+  now: Date
 }) {
-  const [투입재료, 성과재료] = await Promise.all([
-    투입원가재료Promise,
-    성과재료Promise,
-  ])
+  const 결과 = await Promise.all([투입원가재료Promise, 성과재료Promise, 자재외주Promise]).catch((error: unknown) => {
+    unstable_rethrow(error) // Next 내부 신호(redirect, 동적 렌더링)는 실패가 아니다
+    console.error('[홈 월별 매출손익 집계 실패]', error)
+    return null
+  })
+  if (!결과) return <집계실패 />
+  const [투입재료, 성과재료, 자재외주] = 결과
   const year = 투입재료.year
-  const yearStart = `${year}-01-01`
-  const yearEnd = `${year + 1}-01-01`
-
-  const 단가목록 = 투입재료.단가
-  const 투입실적목록 = 투입재료.투입실적 as 투입실적With상세[]
-  const { 공사이력: 공사이력전체 } = 성과재료
-
-  // 월별 집계 초기화 (1~12월)
-  const monthly = Array.from({ length: 12 }, () => ({ 성과: 0, 투입: 0 }))
-
-  for (const row of 투입실적목록) {
-    const m = parseInt(row.투입일.slice(5, 7), 10) - 1
-    monthly[m].투입 += calc합계(row, 단가목록)
-  }
-
-  for (const row of 공사이력전체) {
-    if (!row.작업일자) continue
-    if (row.작업일자 < yearStart || row.작업일자 >= yearEnd) continue
-    const m = parseInt(row.작업일자.slice(5, 7), 10) - 1
-    // 성과 = 공사이력뿐 — 준공은 매출에 아무것도 더하지 않는다(2026-11-18 PR-C)
-    monthly[m].성과 += row.성과금액 ?? 0
-  }
+  // 매출손익 화면과 같은 집계 함수
+  const { monthly } = aggregate공사별손익(
+    { 투입실적: 투입재료.투입실적, 단가목록: 투입재료.단가, 자재외주, 공사이력전체: 성과재료.공사이력, 수주: 성과재료.수주 },
+    year,
+  )
+  const 표시 = 계산서표시만들기(year, 자재외주.업로드, formatKST(now).slice(0, 7))
 
   // 연간 합계
   const 총성과백만 = Math.round(monthly.reduce((s, m) => s + m.성과, 0) / 1_000_000)
@@ -60,6 +55,7 @@ export async function ProfitChartSection({
           <CardTitle className="text-sm font-medium text-gray-600">
             {year}년 월별 매출손익 현황
             <span className="ml-2 text-xs font-normal text-gray-400">(단위: 백만원)</span>
+            {표시 && <span className="mt-1 block text-xs font-normal text-gray-400">{표시.안내}</span>}
           </CardTitle>
           <div className="flex items-center gap-3 text-xs text-gray-500 shrink-0">
             <span>성과 <span className="font-medium text-gray-700">{총성과백만.toLocaleString('ko-KR')}백만</span></span>

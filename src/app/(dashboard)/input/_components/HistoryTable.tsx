@@ -37,6 +37,8 @@ import {
   calc일반관리비상세,
   일반관리비율,
   get동적투입구분목록,
+  계산서기준일,
+  외주칸보임,
   legacyRowTo상세,
   merge상세목록,
   상세목록ToLegacyUpdate,
@@ -431,6 +433,9 @@ export function HistoryTable({
         </span>
       </div>
 
+      {date_to >= 계산서기준일 && (
+        <p className="mb-2 text-xs text-gray-500">2026년부터 투입금액과 합계는 인원·장비분입니다. 자재·외주는 매입 계산서에서 들어옵니다</p>
+      )}
       <div className="bg-white rounded-xl shadow-sm overflow-hidden">
         <Table>
           <TableHeader>
@@ -559,9 +564,9 @@ export function HistoryTable({
                     </tbody>
                   </table>
 
-                  {(현재외주1 > 0 || 현재외주2 > 0 || 현재기타재료비 > 0 || editMode) && (
+                  {(현재외주1 > 0 || 현재외주2 > 0 || 현재기타재료비 > 0 || (editMode && 외주칸보임(selectedRow.투입일, selectedRow))) && (
                     <div className="mt-3">
-                      <p className="text-xs text-gray-400 font-medium mb-1.5">외주 · 기타 재료비 (일반관리비 미포함)</p>
+                      <p className="text-xs text-gray-400 font-medium mb-1.5">외주 · 기타 재료비 ({selectedRow.투입일 >= 계산서기준일 ? '아래 합계에 미포함' : '일반관리비 미포함'})</p>
                       <div className="grid grid-cols-2 gap-2">
                         {([
                           { key: '외주1', label: '외주1' },
@@ -579,6 +584,9 @@ export function HistoryTable({
                         ))}
                       </div>
                     </div>
+                  )}
+                  {selectedRow.투입일 >= 계산서기준일 && (
+                    <p className="mt-3 text-xs text-gray-400">자재·외주는 매입 계산서에서 들어옵니다</p>
                   )}
                 </section>
 
@@ -601,7 +609,7 @@ export function HistoryTable({
                         <p className="text-xs font-bold tabular-nums">{formatKRW(현재일반관리비)}</p>
                       </div>
                       <div className="rounded-lg p-3 border border-white/25 bg-white/15">
-                        <p className="text-[10px] mb-1 text-white/80">합계</p>
+                        <p className="text-[10px] mb-1 text-white/80">합계{selectedRow.투입일 >= 계산서기준일 && ' (인원·장비)'}</p>
                         <p className="text-xs font-bold tabular-nums">{formatKRW(현재합계)}</p>
                       </div>
                     </div>

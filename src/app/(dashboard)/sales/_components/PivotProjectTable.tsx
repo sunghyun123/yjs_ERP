@@ -22,6 +22,8 @@ export type PivotProjectRow = {
 
 type Props = {
   data: PivotProjectRow[]
+  /** 1~12월 중 계산서가 다 들어오지 않은 달. 비용이 덜 잡혀 이익이 커 보인다 */
+  잠정?: boolean[]
 }
 
 type Metric = '성과' | '투입' | '손익'
@@ -89,7 +91,7 @@ function cellColor(value: number, metric: Metric) {
 /*  Component                                                          */
 /* ------------------------------------------------------------------ */
 
-export function PivotProjectTable({ data }: Props) {
+export function PivotProjectTable({ data, 잠정 }: Props) {
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query)
 
@@ -180,12 +182,15 @@ export function PivotProjectTable({ data }: Props) {
               <th className="sticky top-0 z-20 whitespace-nowrap border-b border-r border-gray-200 bg-gray-50 px-3 py-2.5 text-right font-semibold text-gray-600">
                 합계
               </th>
-              {MONTHS.map(month => (
+              {MONTHS.map((month, i) => (
                 <th
                   key={month}
                   className="sticky top-0 z-20 whitespace-nowrap border-b border-gray-200 bg-gray-50 px-2 py-2.5 text-right font-medium text-gray-500"
                 >
                   {month}
+                  {잠정?.[i] && (
+                    <span className="ml-1 rounded bg-amber-50 px-1 py-0.5 text-[10px] text-amber-700" title="계산서가 덜 들어와 이익이 커 보일 수 있습니다">잠정</span>
+                  )}
                 </th>
               ))}
             </tr>
