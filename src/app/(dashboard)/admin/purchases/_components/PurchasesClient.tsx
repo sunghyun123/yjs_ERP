@@ -4,14 +4,13 @@ import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { 달상태판정, type 달상태 } from '@/lib/purchase-invoice/month-status'
-import { 상태들, 상태별합계, 상태판정, 처리율, type 계산서상태 } from '@/lib/purchase-invoice/status'
-import { 계산서글, 공사색인만들기, 공사후보찾기 } from '@/lib/purchase-invoice/suggest'
+import { 계산서판정, 상태들, 상태별합계, 처리율, type 계산서상태 } from '@/lib/purchase-invoice/status'
 import type { 매입거래처_규칙Row, 매입계산서_배정Row, 매입계산서_업로드Row, 매입계산서Row } from '@/types/database'
 import { AssignDialog } from './AssignDialog'
 import { ManualExpenseDialog } from './ManualExpenseDialog'
 import { RulesTab } from './RulesTab'
 import { UploadPanel } from './UploadPanel'
-import { 상태색, 지정요약, 품목요약, type 공사, type 판정된계산서 } from './labels'
+import { 상태색, 지정요약, 품목요약, type 공사 } from './labels'
 
 const 상태설명: Record<달상태, { 색: string; 글: string }> = {
   미반영: { 색: 'bg-red-50 text-red-700', 글: '이 달 자료를 올린 적이 없습니다. 비용이 0원이라는 뜻이 아닙니다.' },
@@ -37,19 +36,8 @@ export function PurchasesClient({ 계산서들, 업로드들, 배정들, 규칙�
 
   const 저장된승인번호 = useMemo(() => new Set(계산서들.flatMap((r) => r.승인번호 ?? [])), [계산서들])
   const 공사맵 = useMemo(() => new Map(공사들.map((o) => [o.id, o])), [공사들])
-  const 색인 = useMemo(() => 공사색인만들기(공사들), [공사들])
 
-  const 판정된것 = useMemo<판정된계산서[]>(() => {
-    const 배정맵 = new Map<number, 매입계산서_배정Row[]>()
-    for (const b of 배정들) 배정맵.set(b.계산서_id, [...(배정맵.get(b.계산서_id) ?? []), b])
-    const 규칙맵 = new Map(규칙들.map((k) => [k.공급자번호, k]))
-    return 계산서들.map((r) => {
-      const 내배정 = 배정맵.get(r.id) ?? []
-      const 규칙 = (r.공급자번호 && 규칙맵.get(r.공급자번호)) || null
-      const 후보들 = 공사후보찾기(계산서글(r.품목, r.비고), 색인)
-      return { ...r, 배정들: 내배정, 규칙, 후보들, 상태: 상태판정(내배정, 후보들, 규칙) }
-    })
-  }, [계산서들, 배정들, 규칙들, 색인])
+  const 판정된것 = useMemo(() => 계산서판정(계산서들, 배정들, 규칙들, 공사들), [계산서들, 배정들, 규칙들, 공사들])
 
   const 자동건수 = useMemo(() => {
     const m = new Map<string, number>()

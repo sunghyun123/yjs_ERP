@@ -1,15 +1,9 @@
-import { 계산서글, type 공사후보 } from '@/lib/purchase-invoice/suggest'
+import { 계산서글 } from '@/lib/purchase-invoice/suggest'
 import { 분류이름, 배분항목이름 } from '@/lib/purchase-invoice/assignment'
-import type { 계산서상태 } from '@/lib/purchase-invoice/status'
-import type { 매입거래처_규칙Row, 매입계산서_배정Row, 매입계산서Row } from '@/types/database'
+import type { 계산서상태, 판정된계산서 } from '@/lib/purchase-invoice/status'
+import type { 매입계산서_배정Row, 매입계산서Row } from '@/types/database'
 
 export type 공사 = { id: number; 공사번호: string | null; 지중no: string; 공사명: string }
-export type 판정된계산서 = 매입계산서Row & {
-  상태: 계산서상태
-  배정들: 매입계산서_배정Row[]
-  규칙: 매입거래처_규칙Row | null
-  후보들: 공사후보[]
-}
 
 export const 상태색: Record<계산서상태, string> = {
   미확인: 'bg-red-50 text-red-700',
