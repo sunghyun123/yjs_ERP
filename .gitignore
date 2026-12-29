@@ -38,6 +38,7 @@ yarn-error.log*
 /*.xlsx
 /*.xls
 /*.pdf
+/ERP용 정리/
 /scripts/failed_rows.json
 /tmp/
 # 레거시 ERP 화면 캡처 (실데이터 포함 가능성 — 커밋 금지)
