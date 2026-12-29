@@ -670,6 +670,13 @@ export type Database = {
         Update: Record<string, never>
         Relationships: []
       }
+      월급여: {
+        // 관리자만 읽는다. 근무월은 늘 1일('YYYY-MM-01')이다.
+        Row: { id: number; 근무월: string; 급여총액: number; 급여인원: number; 메모: string; 생성일: string; 수정일: string }
+        Insert: { 근무월: string; 급여총액: number; 급여인원: number; 메모?: string }
+        Update: { 근무월?: string; 급여총액?: number; 급여인원?: number; 메모?: string }
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: EquipmentFunctions & {
@@ -740,6 +747,7 @@ export type 매입계산서Row = Database['public']['Tables']['매입계산서']
 export type 매입계산서_업로드Row = Database['public']['Tables']['매입계산서_업로드']['Row']
 export type 매입계산서_배정Row = Database['public']['Tables']['매입계산서_배정']['Row']
 export type 매입거래처_규칙Row = Database['public']['Tables']['매입거래처_규칙']['Row']
+export type 월급여Row = Database['public']['Tables']['월급여']['Row']
 export type 자재_드럼Insert     = Database['public']['Tables']['자재_드럼']['Insert']
 export type 자재_드럼기록Insert = Database['public']['Tables']['자재_드럼기록']['Insert']
 export type 자재_품목기록Insert = Database['public']['Tables']['자재_품목기록']['Insert']

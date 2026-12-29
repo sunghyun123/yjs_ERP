@@ -167,14 +167,15 @@ export function calc합계상세(
     + calc일반관리비상세(row.투입일, 상세목록, 단가목록)
 }
 
-function row상세(row: 투입실적With상세): 투입상세수량[] {
+/** 상세 표가 있으면 그것을, 없으면 옛 칸을 쓴다. */
+export function 투입상세(row: 투입실적With상세): 투입상세수량[] {
   return row.투입실적상세?.length ? row.투입실적상세 : legacyRowTo상세(row)
 }
 
 export function calc투입금액(row: 투입실적With상세, 단가목록: 공사단가Row[]): number {
-  return calc투입금액상세(row, row상세(row), 단가목록)
+  return calc투입금액상세(row, 투입상세(row), 단가목록)
 }
 
 export function calc합계(row: 투입실적With상세, 단가목록: 공사단가Row[]): number {
-  return calc합계상세(row, row상세(row), 단가목록)
+  return calc합계상세(row, 투입상세(row), 단가목록)
 }

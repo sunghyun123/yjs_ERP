@@ -12,7 +12,8 @@ import {
 import { 계산서글 } from '@/lib/purchase-invoice/suggest'
 import type { 매입분류, 매입배분항목 } from '@/types/database'
 import { SearchableSelect } from '../../../orders/_components/SearchableSelect'
-import { 공사표시, type 공사, type 판정된계산서 } from './labels'
+import type { 판정된계산서 } from '@/lib/purchase-invoice/status'
+import { 공사표시, type 공사 } from './labels'
 
 const 칸 = 'h-9 rounded-md border border-gray-200 bg-white px-2 text-sm'
 
