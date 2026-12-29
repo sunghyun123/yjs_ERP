@@ -21,7 +21,7 @@ export default async function Page() {
       fetchAllRows<매입계산서_업로드Row>('업로드 기록', (from, to) => supabase.from('매입계산서_업로드').select().order('id').range(from, to)),
       fetchAllRows<매입계산서_배정Row>('계산서 지정', (from, to) => supabase.from('매입계산서_배정').select().order('id').range(from, to)),
       fetchAllRows<매입거래처_규칙Row>('거래처 규칙', (from, to) => supabase.from('매입거래처_규칙').select().order('id').range(from, to)),
-      fetchAllRows<공사>('공사', (from, to) => supabase.from('수주').select('id, 공사번호, 지중no, 공사명').order('id', { ascending: false }).range(from, to).returns<공사[]>()),
+      fetchAllRows<공사>('공사', (from, to) => supabase.from('수주').select('id, 공사번호, 지중no, 공사명, 수주금액_공급가, 준공액_공급가').order('id', { ascending: false }).range(from, to).returns<공사[]>()),
       load자재외주(supabase),
     ])
     자료 = { 계산서들, 업로드들, 배정들, 규칙들, 공사들, 자재외주행들: 자재외주.행 }

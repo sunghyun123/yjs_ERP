@@ -7,12 +7,13 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import {
-  규칙가능, 규칙이면충분, 금액쓰기, 남은금액, 다음키, 배분항목이름, 배정을줄로, 분류이름, 빈줄, 저장못하는이유, 저장용, 후보넣기, type 줄,
+  공사바꾸기, 규칙가능, 규칙이면충분, 금액쓰기, 남은금액, 다음키, 배분항목이름, 배정을줄로, 분류바꾸기, 분류이름, 빈줄, 저장못하는이유, 저장용, 후보넣기, type 줄,
 } from '@/lib/purchase-invoice/assignment'
 import { 계산서글 } from '@/lib/purchase-invoice/suggest'
 import type { 매입분류, 매입배분항목 } from '@/types/database'
 import { SearchableSelect } from '../../../orders/_components/SearchableSelect'
 import type { 판정된계산서 } from '@/lib/purchase-invoice/status'
+import { 지정창경고, type 경고, type 의심기준 } from '@/lib/purchase-invoice/지정의심'
 import { 공사표시, type 공사 } from './labels'
 
 const 칸 = 'h-9 rounded-md border border-gray-200 bg-white px-2 text-sm'
@@ -20,6 +21,9 @@ const 칸 = 'h-9 rounded-md border border-gray-200 bg-white px-2 text-sm'
 interface Props {
   계산서: 판정된계산서
   공사들: 공사[]
+  /** 고른 공사의 계산서 합계를 볼 때 쓴다(이 계산서 포함) */
+  계산서들: 판정된계산서[]
+  의심기준: 의심기준
   /** 이 거래처의 다른 계산서 중 규칙을 만들면 '자동'이 될 것의 수 */
   함께바뀔건수: number
   onClose: () => void
@@ -31,7 +35,7 @@ function 처음줄(r: 판정된계산서): 줄[] {
   return [빈줄(0, r.공급가액)]
 }
 
-export function AssignDialog({ 계산서: r, 공사들, 함께바뀔건수, onClose }: Props) {
+export function AssignDialog({ 계산서: r, 공사들, 계산서들, 의심기준, 함께바뀔건수, onClose }: Props) {
   const router = useRouter()
   const supabase = useMemo(() => createClient(), [])
   const [줄들, set줄들] = useState<줄[]>(() => 처음줄(r))
@@ -43,10 +47,12 @@ export function AssignDialog({ 계산서: r, 공사들, 함께바뀔건수, onCl
   const 옵션 = useMemo(() => 공사들.map((o) => ({ id: o.id, 거래처명: 공사표시(o) })), [공사들])
   const 남음 = 남은금액(r.공급가액, 줄들)
   const 이유 = 저장못하는이유(r.공급가액, 줄들)
+  const 경고들 = useMemo(() => 지정창경고(r, 줄들, 계산서들, 의심기준), [r, 줄들, 계산서들, 의심기준])
   const 규칙칸 = 규칙가능(r.공급자번호, 줄들)
   const 규칙만들기 = 규칙칸 && 규칙으로
 
   const 고치기 = (키: number, 바꿈: Partial<줄>) => set줄들((prev) => prev.map((z) => (z.키 === 키 ? { ...z, ...바꿈 } : z)))
+  const 줄바꾸기 = (키: number, 바꾸기: (z: 줄) => 줄) => set줄들((prev) => prev.map((z) => (z.키 === 키 ? 바꾸기(z) : z)))
 
   const 끝내기 = () => { router.refresh(); onClose() }
 
@@ -135,7 +141,7 @@ export function AssignDialog({ 계산서: r, 공사들, 함께바뀔건수, onCl
               <div className="flex flex-wrap gap-2">
                 <select
                   aria-label="분류" className={칸} value={z.분류} disabled={saving}
-                  onChange={(e) => 고치기(z.키, { 분류: e.target.value as 매입분류, 배분항목: null, 수주_id: null })}
+                  onChange={(e) => 줄바꾸기(z.키, (x) => 분류바꾸기(x, e.target.value as 매입분류))}
                 >
                   {Object.entries(분류이름).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>
@@ -160,13 +166,15 @@ export function AssignDialog({ 계산서: r, 공사들, 함께바뀔건수, onCl
               </div>
               {z.분류 === '공사' && (
                 <div data-order-search>
-                  <SearchableSelect options={옵션} value={z.수주_id} placeholder="공사번호나 공사명으로 검색..." onChange={(id) => 고치기(z.키, { 수주_id: id })} />
+                  <SearchableSelect options={옵션} value={z.수주_id} placeholder="공사번호나 공사명으로 검색..." onChange={(id) => 줄바꾸기(z.키, (x) => 공사바꾸기(x, id))} />
                 </div>
               )}
               <Input
                 aria-label="메모" className="h-9" placeholder="메모 (선택)" value={z.메모} disabled={saving}
                 onChange={(e) => 고치기(z.키, { 메모: e.target.value })}
               />
+              {z.분류 === '공사' && <p className="text-xs text-gray-400">확인한 내용을 적으면 &lsquo;지정 확인&rsquo; 목록에서 빠집니다. 공사를 바꾸면 메모는 비워집니다.</p>}
+              <지정경고 경고={경고들.get(z.키)} />
             </div>
           ))}
           <div className="flex items-center justify-between">
@@ -200,5 +208,17 @@ export function AssignDialog({ 계산서: r, 공사들, 함께바뀔건수, onCl
         </div>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** 저장을 막지 않는다. 공사를 잘못 골랐을 때 가장 빨리 알아채는 자리다. */
+function 지정경고({ 경고 }: { 경고: 경고 | undefined }) {
+  if (!경고) return null
+  return (
+    <div role="status" className="space-y-0.5 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+      {경고.계약대비 !== null && <p>이 공사의 계산서 합계가 계약금액의 {경고.계약대비}%가 됩니다.</p>}
+      {경고.계약없음 && <p>이 공사는 계약금액이 없어 계산서 합계와 비교하지 못합니다.</p>}
+      {경고.이름없음 && <p>계산서 글에 이 공사 이름이 없습니다.</p>}
+    </div>
   )
 }
