@@ -6,6 +6,7 @@
  * 행이 수백 개면 Claude가 직접 세거나 더하다 틀리고, 틀려도 그럴듯한 숫자로 나온다.
  */
 import type { 공사별손익결과 } from '@/app/(dashboard)/_lib/공사별손익'
+import type { 계산서표시 } from '@/app/(dashboard)/_lib/투입모음'
 
 /**
  * 유일한 문지기. 이 라우트들은 service_role로 RLS를 우회하므로 이 비교가 전부다.
@@ -82,9 +83,13 @@ export type 손익응답 = {
   건수: { 플러스: number; 마이너스: number; 영: number }
   공사: 손익행[]
   제외: { '성과·투입 모두 0인 공사': number }
+  /** 계산서가 어디까지 들어왔나. 2025년 이전이면 없다 */
+  안내?: string
 }
 
-export function build손익응답(결과: 공사별손익결과, 연도: number, 월: number | null): 손익응답 {
+export function build손익응답(
+  결과: 공사별손익결과, 연도: number, 월: number | null, 표시: 계산서표시 | null = null,
+): 손익응답 {
   const 월idx = 월 === null ? null : 월 - 1
   const 공사: 손익행[] = []
   let 제외 = 0
@@ -137,6 +142,11 @@ export function build손익응답(결과: 공사별손익결과, 연도: number,
     },
     공사,
     제외: { '성과·투입 모두 0인 공사': 제외 },
+    ...(표시 && {
+      안내: 표시.안내
+        + ((월idx === null ? 표시.잠정.some(Boolean) : 표시.잠정[월idx])
+          ? ' · 확정되지 않은 달은 자재·외주 계산서가 덜 들어와 이익이 실제보다 커 보일 수 있음(잠정)' : ''),
+    }),
   }
 }
 

@@ -5,6 +5,7 @@ import { UnregisteredProjects, UnregisteredProjectsSkeleton } from './_component
 import { TypeStatusDonutSection, TypeStatusDonutSkeleton } from './_components/TypeStatusDonutSection'
 import { createClient } from '@/lib/supabase/server'
 import { load성과재료 } from './_lib/성과재료'
+import { load자재외주 } from './_lib/투입모음'
 import {
   load미입력공사,
   load연간투입원가재료,
@@ -18,6 +19,7 @@ export default function DashboardPage() {
   const 투입원가재료Promise = supabasePromise.then((supabase) =>
     load연간투입원가재료(supabase, now),
   )
+  const 자재외주Promise = supabasePromise.then(load자재외주)
   const 투입헤더Promise = supabasePromise.then(load투입헤더)
   const 미입력공사Promise = supabasePromise.then(load미입력공사)
 
@@ -36,6 +38,7 @@ export default function DashboardPage() {
         <KpiCards
           성과재료Promise={성과재료Promise}
           투입원가재료Promise={투입원가재료Promise}
+          자재외주Promise={자재외주Promise}
           now={now}
         />
       </Suspense>
@@ -44,6 +47,8 @@ export default function DashboardPage() {
         <ProfitChartSection
           성과재료Promise={성과재료Promise}
           투입원가재료Promise={투입원가재료Promise}
+          자재외주Promise={자재외주Promise}
+          now={now}
         />
       </Suspense>
 

@@ -21,6 +21,8 @@ import {
   calc일반관리비상세,
   일반관리비율,
   get동적투입구분목록,
+  계산서기준일,
+  외주칸보임,
   legacyRowTo상세,
   merge상세목록,
   상세목록ToLegacyUpdate,
@@ -89,6 +91,8 @@ export function InputForm({ 단가목록, default수주Id, default날짜 }: Inpu
   const [기존Id, set기존Id] = useState<number | null>(null)
   const [최근투입일, set최근투입일] = useState<string | null>(null)
   const [최근투입로딩, set최근투입로딩] = useState(false)
+  // 불러온 기록의 외주·기타재료비. 화면의 지금 값으로 판단하면 고치려고 지우는 순간 칸이 사라진다
+  const [저장된외주, set저장된외주] = useState<Pick<투입실적Row, '외주1' | '외주2' | '기타재료비'> | null>(null)
   const [상세, set상세] = useState<상세Map>(기본상세)
   const [toast, setToast] = useState<{ ok: boolean; msg: string } | null>(null)
 
@@ -132,6 +136,8 @@ export function InputForm({ 단가목록, default수주Id, default날짜 }: Inpu
   // 일반관리비는 사내(투입구분별 수량) 몫에만 붙는다 — 외주·기타재료비는 제외.
   const 일반관리비 = calc일반관리비상세(기준일, 상세목록, 단가목록)
   const 합계 = 투입금액 + 일반관리비
+  const 계산서로옴 = 기준일 >= 계산서기준일
+  const 외주칸 = 외주칸보임(기준일, 저장된외주)
 
   useEffect(() => {
     set상세((prev) => to상세Map(merge상세목록(투입구분목록, to상세목록(prev))))
@@ -140,6 +146,7 @@ export function InputForm({ 단가목록, default수주Id, default날짜 }: Inpu
   const fillRow = useCallback((row: 투입실적조회Row) => {
     const rows = row.투입실적상세?.length ? row.투입실적상세 : legacyRowTo상세(row)
     set상세(to상세Map(merge상세목록(투입구분목록, rows)))
+    set저장된외주(row)
     setValue('외주1', row.외주1)
     setValue('외주2', row.외주2)
     setValue('기타재료비', n(row.기타재료비))
@@ -168,6 +175,7 @@ export function InputForm({ 단가목록, default수주Id, default날짜 }: Inpu
             fillRow(row)
           } else {
             set기존Id(null)
+            set저장된외주(null)
             // ③ reset()은 투입일 input까지 다시 써서 타이핑 중 커서를 앞으로 튕긴다.
             //    사용자가 직접 잡고 있는 투입일은 건드리지 말고 데이터 필드만 초기화한다.
             setValue('외주1', 0)
@@ -524,8 +532,13 @@ export function InputForm({ 단가목록, default수주Id, default날짜 }: Inpu
 
           <div className="bg-white rounded-xl shadow-sm p-4">
             <p className="text-sm font-semibold text-gray-700">외주 · 기타 재료비</p>
-            <p className="text-xs text-gray-400 mt-0.5 mb-3">영전사 시공분이 아니라 일반관리비(6%)가 붙지 않습니다</p>
-            <div className="grid grid-cols-2 gap-3">
+            <p className="text-xs text-gray-400 mt-0.5">
+              {계산서로옴 ? '자재·외주는 매입 계산서에서 들어옵니다' : '영전사 시공분이 아니라 일반관리비(6%)가 붙지 않습니다'}
+            </p>
+            {계산서로옴 && 외주칸 && (
+              <p className="text-xs text-amber-700 mt-0.5">이 기록에 적어 둔 값입니다. 공사에 지정한 계산서 합계와 견줘 큰 쪽만 투입에 들어갑니다</p>
+            )}
+            {외주칸 && <div className="grid grid-cols-2 gap-3 mt-3">
               <div className="space-y-1.5">
                 <Label htmlFor="외주1" className="text-xs text-gray-600">외주1 (원)</Label>
                 <Input id="외주1" type="number" inputMode="numeric" min="0" step="1000" className="h-10 text-right tabular-nums" {...register('외주1', numOpts)} />
@@ -538,7 +551,7 @@ export function InputForm({ 단가목록, default수주Id, default날짜 }: Inpu
                 <Label htmlFor="기타재료비" className="text-xs text-gray-600">기타 재료비 (원)</Label>
                 <Input id="기타재료비" type="number" inputMode="numeric" min="0" step="1000" className="h-10 text-right tabular-nums" {...register('기타재료비', numOpts)} />
               </div>
-            </div>
+            </div>}
           </div>
         </div>
 
@@ -557,10 +570,10 @@ export function InputForm({ 단가목록, default수주Id, default날짜 }: Inpu
                   일반관리비 ({Math.round(일반관리비율 * 100)}%)
                 </p>
                 <p className="text-sm font-bold tabular-nums">{formatKRW(일반관리비)}</p>
-                <p className="text-[10px] mt-0.5" style={{ color: '#6b80b8' }}>외주 · 기타 재료비 제외</p>
+                <p className="text-[10px] mt-0.5" style={{ color: '#6b80b8' }}>{계산서로옴 ? '인원 · 장비분에만' : '외주 · 기타 재료비 제외'}</p>
               </div>
               <div className="pt-3 border-t border-white/20">
-                <p className="text-[11px] mb-1 text-white/70">합계</p>
+                <p className="text-[11px] mb-1 text-white/70">합계{계산서로옴 && ' (인원 · 장비분)'}</p>
                 <p className="text-2xl font-bold tabular-nums leading-tight">{formatKRW(합계)}</p>
               </div>
             </div>

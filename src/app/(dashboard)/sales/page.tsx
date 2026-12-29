@@ -1,12 +1,13 @@
 import { createClient } from '@/lib/supabase/server'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatEok } from '@/lib/format'
-import { partsKST } from '@/lib/kst'
+import { partsKST, todayKST } from '@/lib/kst'
 import { YearSelector } from './_components/YearSelector'
 import { CollapsibleChart } from './_components/CollapsibleChart'
 import { ExcelExportButton } from './_components/ExcelExportButton'
 import { PivotProjectTable } from './_components/PivotProjectTable'
 import { aggregate공사별손익, load공사별손익재료 } from '../_lib/공사별손익'
+import { 계산서표시만들기 } from '../_lib/투입모음'
 
 export default async function SalesPage({
   searchParams,
@@ -28,6 +29,8 @@ export default async function SalesPage({
   // 공사별 손익 집계는 _lib/공사별손익 한 곳 — ERP MCP(get_profit)도 같은 함수를 거친다
   const 재료 = await load공사별손익재료(supabase, year)
   const { pivotData, monthly } = aggregate공사별손익(재료, year)
+
+  const 계산서표시 = 계산서표시만들기(year, 재료.자재외주.업로드, todayKST().slice(0, 7))
 
   // 연간 합계
   const 총성과 = monthly.reduce((sum, m) => sum + m.성과, 0)
@@ -56,9 +59,10 @@ export default async function SalesPage({
           <p className="text-sm mt-0.5" style={{ color: '#64748b' }}>
             성과(작업일자)·투입일 기준 월별 집계
           </p>
+          {계산서표시 && <p className="mt-0.5 text-xs text-gray-500">{계산서표시.안내}</p>}
         </div>
         <div className="flex items-center gap-2">
-          <ExcelExportButton pivotData={pivotData} chartData={chartData} year={year} />
+          <ExcelExportButton pivotData={pivotData} chartData={chartData} year={year} 잠정={계산서표시?.잠정} />
           <YearSelector currentYear={year} />
         </div>
       </div>
@@ -96,7 +100,7 @@ export default async function SalesPage({
           <CardTitle className="text-sm font-medium text-gray-600">{`${year}년 공사별 성과`}</CardTitle>
         </CardHeader>
         <CardContent className="px-5 pt-4 pb-5">
-          <PivotProjectTable data={pivotData} />
+          <PivotProjectTable data={pivotData} 잠정={계산서표시?.잠정} />
         </CardContent>
       </Card>
     </div>

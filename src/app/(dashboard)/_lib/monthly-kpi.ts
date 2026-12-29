@@ -3,7 +3,8 @@ import type { Database, 공사단가Row } from '@/types/database'
 import { formatEok } from '@/lib/format'
 import { partsKST } from '@/lib/kst'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
-import { calc합계, type 투입실적With상세 } from './calc'
+import type { 투입실적With상세 } from './calc'
+import { load자재외주, 투입모으기, type 자재외주 } from './투입모음'
 import { sumMonthlyRevenue, type RevenueHistoryRow } from './revenue'
 import { load성과재료 } from './성과재료'
 import {
@@ -117,18 +118,19 @@ export async function getMonthlyKpiData(
   now = new Date(),
   성과재료Promise: ReturnType<typeof load성과재료> = load성과재료(supabase),
   투입원가재료Promise?: Promise<투입원가재료>,
+  자재외주Promise: Promise<자재외주> = load자재외주(supabase),
 ): Promise<MonthlyKpiData> {
   const period = getMonthlyPeriod(now)
 
   const 자체투입재료Promise = 투입원가재료Promise ?? load투입원가재료(supabase, period)
 
-  const [투입재료, 성과재료] = await Promise.all([
+  const [투입재료, 성과재료, 자재외주] = await Promise.all([
     자체투입재료Promise,
     // 공사이력 전 기간 + 수주. 매출손익·홈 차트와 같은 재료·같은 규칙을 쓴다.
     성과재료Promise,
+    자재외주Promise,
   ])
 
-  const 단가목록 = 투입재료.단가
   const 투입실적목록 = 투입재료.투입실적.filter(
     (row) => row.투입일 >= period.monthStart && row.투입일 < period.monthEnd,
   )
@@ -138,7 +140,10 @@ export async function getMonthlyKpiData(
   const 기간내이력 = (from: string, to: string) =>
     공사이력전체.filter(r => r.작업일자 >= from && r.작업일자 < to) as RevenueHistoryRow[]
 
-  const monthlyInput = 투입실적목록.reduce((sum, row) => sum + calc합계(row, 단가목록), 0)
+  // 매출손익과 같은 투입(수량 × 단가 + 자재·외주)
+  const monthlyInput = 투입모으기(
+    { 투입실적: 투입실적목록, 단가목록: 투입재료.단가, 자재외주 }, period.monthStart, period.monthEnd,
+  ).reduce((sum, row) => sum + row.금액, 0)
   // 성과 = 공사이력뿐 — 준공은 매출에 아무것도 더하지 않는다(2026-11-18 PR-C)
   const monthlyRevenue = sumMonthlyRevenue(기간내이력(period.monthStart, period.monthEnd))
   const prevMonthRevenue = sumMonthlyRevenue(기간내이력(period.prevMonthStart, period.monthStart))

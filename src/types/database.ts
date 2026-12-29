@@ -681,6 +681,7 @@ export type Database = {
     Views: Record<string, never>
     Functions: EquipmentFunctions & {
       매입계산서_올리기: { Args: { p_계산서들: Json; p_기간시작: string; p_기간끝: string }; Returns: Json }
+      자재외주_집계: { Args: { p_기준일: string }; Returns: Json }
       매입계산서_배정저장: { Args: { p_계산서_id: number; p_배정들: Json }; Returns: number }
     }
     Enums: Record<string, never>

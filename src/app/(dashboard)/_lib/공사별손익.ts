@@ -1,7 +1,7 @@
 /**
  * 공사별·월별 성과/투입/손익 집계 — 매출손익 화면과 ERP MCP(get_profit)가 함께 쓴다.
  *
- * 이 파일이 손익 집계의 유일한 지점이다. 투입 공식(관리비 6%)은 calc.ts에 있고, 여기서는
+ * 이 파일이 손익 집계의 유일한 지점이다. 투입은 투입모음.ts(수량 × 단가 + 자재·외주)에 있고, 여기서는
  * 그것을 불러 공사별·월별로 묶기만 한다. 성과 = 공사이력.성과금액의 합뿐이다 — 준공은 매출에
  * 아무것도 더하지 않는다(2026-11-18 PR-C, 준공 잔여성과 폐지).
  * 화면과 채팅이 같은 함수를 거쳐야 같은 "손익"이라는 단어가 같은 숫자를 가리킨다.
@@ -12,15 +12,18 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, 공사단가Row } from '@/types/database'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
-import { calc합계, type 투입실적With상세 } from './calc'
+import { 계산서기준일, type 투입실적With상세 } from './calc'
+import { load자재외주, 투입모으기, type 자재외주 } from './투입모음'
 import { load성과재료, type 공사이력Row, type 준공수주Row } from './성과재료'
 // 타입만 가져온다(빌드 후 사라짐) — 표 컴포넌트가 이 모양을 그대로 받는다
 import type { PivotProjectRow } from '../sales/_components/PivotProjectTable'
 
 export type 공사별손익재료 = {
-  /** ⚠️ 선택 연도 것만 — load가 투입일로 잘라 온다. aggregate는 다시 자르지 않는다 */
+  /** 선택 연도 것만 — load가 투입일로 잘라 온다 */
   투입실적: 투입실적With상세[]
   단가목록: 공사단가Row[]
+  /** 기준일 이후 전 기간. aggregate가 연도로 자른다 */
+  자재외주: 자재외주
   /** 전 기간 — load성과재료가 기간 없이 읽는다. 월별 집계는 aggregate가 연도로 자른다 */
   공사이력전체: 공사이력Row[]
   수주: 준공수주Row[]
@@ -41,7 +44,7 @@ export async function load공사별손익재료(
   year: number,
 ): Promise<공사별손익재료> {
   const { yearStart, yearEnd } = 연도범위(year)
-  const [투입실적행, 단가결과, 성과재료] = await Promise.all([
+  const [투입실적행, 단가결과, 성과재료, 자재외주] = await Promise.all([
     fetchAllRows('투입실적', (from, to) =>
       supabase
         .from('투입실적')
@@ -54,6 +57,8 @@ export async function load공사별손익재료(
     supabase.from('공사단가').select('*').order('적용시작일'),
     // 공사이력(전 기간) + 수주(준공 컬럼) — 홈 차트·홈 KPI도 같은 함수를 쓴다
     load성과재료(supabase),
+    // 기준일 전 해에는 쓰지 않는 자료다. 읽지 않아야 그쪽 실패가 옛 숫자를 막지 않는다
+    yearEnd > 계산서기준일 ? load자재외주(supabase) : { 행: [], 업로드: [] },
   ])
 
   // 쿼리 실패 시 0/빈 데이터를 정상처럼 내보내지 않도록 명시적으로 에러를 던진다.
@@ -63,6 +68,7 @@ export async function load공사별손익재료(
   return {
     투입실적: 투입실적행 as unknown as 투입실적With상세[],
     단가목록: (단가결과.data ?? []) as 공사단가Row[],
+    자재외주,
     공사이력전체: 성과재료.공사이력,
     수주: 성과재료.수주,
   }
@@ -70,7 +76,7 @@ export async function load공사별손익재료(
 
 export function aggregate공사별손익(재료: 공사별손익재료, year: number): 공사별손익결과 {
   const { yearStart, yearEnd } = 연도범위(year)
-  const { 투입실적: 투입실적목록, 단가목록, 공사이력전체, 수주: 수주목록 } = 재료
+  const { 공사이력전체, 수주: 수주목록 } = 재료
 
   // 월별 집계는 선택 연도만 — 공사이력은 전 기간이 들어온다
   const 공사이력목록 = 공사이력전체.filter(
@@ -99,11 +105,10 @@ export function aggregate공사별손익(재료: 공사별손익재료, year: nu
     return 공사별상세.get(id)!
   }
 
-  for (const row of 투입실적목록) {
-    const m = parseInt(row.투입일.slice(5, 7), 10) - 1
-    const amt = calc합계(row, 단가목록)
-    monthly[m].투입 += amt
-    get공사상세(row.수주_id).monthly[m].투입 += amt
+  for (const row of 투입모으기(재료, yearStart, yearEnd)) {
+    const m = parseInt(row.날짜.slice(5, 7), 10) - 1
+    monthly[m].투입 += row.금액
+    get공사상세(row.수주_id).monthly[m].투입 += row.금액
   }
 
   for (const row of 공사이력목록) {

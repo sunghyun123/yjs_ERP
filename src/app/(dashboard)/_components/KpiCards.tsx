@@ -1,4 +1,5 @@
 // src/app/(dashboard)/_components/KpiCards.tsx
+import { unstable_rethrow } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -6,24 +7,35 @@ import { CircleDollarSign, TrendingUp, Wallet, ArrowUpDown } from 'lucide-react'
 import { getMonthlyKpiData } from '../_lib/monthly-kpi'
 import type { load성과재료 } from '../_lib/성과재료'
 import type { load연간투입원가재료 } from '../_lib/dashboard-data'
+import type { 자재외주 } from '../_lib/투입모음'
+import { 달상태판정 } from '@/lib/purchase-invoice/month-status'
+import { 집계실패 } from './집계실패'
+
+const 계산서글 = { 미반영: '자재·외주 계산서 반영 전', 잠정: '자재·외주 계산서 일부만 반영', 확정: null }
 
 export async function KpiCards({
   성과재료Promise,
   투입원가재료Promise,
+  자재외주Promise,
   now,
 }: {
   성과재료Promise: ReturnType<typeof load성과재료>
   투입원가재료Promise: ReturnType<typeof load연간투입원가재료>
+  자재외주Promise: Promise<자재외주>
   now: Date
 }) {
   const supabase = await createClient()
-  const kpi = await getMonthlyKpiData(
-    supabase,
-    now,
-    성과재료Promise,
-    투입원가재료Promise,
-  )
-  const { label: 월표시, amounts, formatted } = kpi
+  const 결과 = await Promise.all([
+    getMonthlyKpiData(supabase, now, 성과재료Promise, 투입원가재료Promise, 자재외주Promise),
+    자재외주Promise,
+  ]).catch((error: unknown) => {
+    unstable_rethrow(error) // Next 내부 신호(redirect, 동적 렌더링)는 실패가 아니다
+    console.error('[홈 KPI 집계 실패]', error)
+    return null
+  })
+  if (!결과) return <집계실패 />
+  const [{ label: 월표시, amounts, formatted, period }, { 업로드 }] = 결과
+  const 계산서안내 = 계산서글[달상태판정(period.monthStart.slice(0, 7), 업로드)]
 
   const cards = [
     {
@@ -50,7 +62,7 @@ export async function KpiCards({
     {
       title: `${월표시} 손익금액`,
       value: formatted.monthlyProfit,
-      sub: null,
+      sub: 계산서안내,
       icon: TrendingUp,
       color: amounts.monthlyProfit >= 0 ? '#22c55e' : '#ef4444',
     },
