@@ -1,6 +1,6 @@
 // 카드 보기 화면의 줄 표시 판정 (진행사항·향후계획·공사개요 공용).
 // 저장된 글은 그대로 두고, 그릴 때만 줄마다 종류·깊이·날짜를 붙인다 — 데이터 변경 없이 되돌릴 수 있게.
-// 규칙의 근거(운영 카드 426장 실측)는 docs/superpowers/specs/2026-12-23-construction-card-feedback-roadmap.md 'PR-3 계획'.
+// 규칙의 근거(운영 카드 426장 실측)는 PROGRESS.md '공사이력카드'.
 
 export type 표시줄 =
   | { 종류: '소제목'; 글: string }

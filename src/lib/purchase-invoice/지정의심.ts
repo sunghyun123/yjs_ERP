@@ -2,7 +2,7 @@
 // 다른 공사에 잘못 지정한 것으로 의심되는 계산서를 찾는다. 알리기만 한다 — 저장을 막거나 투입 금액을 바꾸지 않는다.
 //   A(큰공사): 공사에 지정한 계산서 합계 > 계약금액
 //   B(이름없음): 500만원 이상인데 계산서 글이 그 공사를 가리키지 않음
-// 배정에 메모를 적으면 '확인한 것'으로 보고 뺀다. 기준을 정한 이유는 docs/superpowers/specs/2026-12-29-project-profit-design.md 13장.
+// 배정에 메모를 적으면 '확인한 것'으로 보고 뺀다. 기준을 정한 이유는 PROGRESS.md '매입 계산서와 투입'.
 import { 계산서기준일 } from '@/app/(dashboard)/_lib/calc'
 import type { 매입계산서_배정Row, 매입계산서Row } from '@/types/database'
 import { 금액읽기, type 줄 } from './assignment'

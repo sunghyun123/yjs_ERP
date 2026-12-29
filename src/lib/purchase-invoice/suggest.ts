@@ -3,7 +3,7 @@
 //
 // 점수: 같은 동의 같은 번지 = 10점, 고유 낱말 하나 = 5점. 5점부터 후보로 낸다(기준점수).
 // 낱말은 앞에서부터 맞춘다. 가운데 글자까지 맞추면 '크레인', '장비' 같은 말이 엉뚱한 공사에 붙는다.
-// 기준과 목록은 2026년 9~12월 실제 계산서로 맞췄다(docs/superpowers/plans/2026-12-24-purchase-invoice-assign.md).
+// 기준과 목록은 2026년 9~12월 실제 계산서로 맞췄다(PROGRESS.md '매입 계산서와 투입').
 
 export type 후보공사 = { id: number; 공사명: string }
 export type 공사후보 = { 수주_id: number; 점수: number; 단어: string[] }
