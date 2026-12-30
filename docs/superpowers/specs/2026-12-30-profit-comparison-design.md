@@ -106,8 +106,8 @@
 | `src/lib/profit-comparison/부가세검사.ts` | 부가세 폼 글자 → 저장할 값. 매입 합계 |
 | `src/app/(dashboard)/admin/comparison/` | 입력 화면 |
 | `src/lib/profit-comparison/비교계산.ts` | 순수 함수. 자료를 받아 N, 세 칸의 숫자(또는 null), 자료 기간을 돌려준다. DB를 모른다 |
-| `src/app/(dashboard)/sales/_components/ComparisonTable.tsx` | 서버 컴포넌트. 조회, 오류 표시, 그리기 |
-| `src/app/(dashboard)/sales/page.tsx` | 역할 확인 뒤 `monthly`와 ERP 끝날을 넘긴다 |
+| `src/app/(dashboard)/sales/_components/ComparisonTable.tsx` | 서버 컴포넌트. 역할 확인, 조회, 오류 표시, 그리기 |
+| `src/app/(dashboard)/sales/page.tsx` | 이미 계산한 `monthly`와 ERP 끝날을 넘긴다 |
 
 ## 9. PR
 | PR | 내용 | 배포 순서 |
@@ -161,3 +161,8 @@
 - 표 `부가세_자료`(`20261230150000_vat_summary.sql`), `/admin/comparison` 위쪽에 부가세 칸. 월별 계산서 칸은 화면에서만 뺐고 DB 칸과 값은 그대로다.
 - 전체 테스트 762개와 빌드 통과. 운영 DB는 읽지도 쓰지도 않았고 화면은 브라우저로 보지 못했다.
 - 남은 일(사용자): 마이그레이션 적용 → 배포 → 1기·2기와 집계표 입력. 그다음 PR-3 비교표.
+
+### PR-3 (2026-12-30) — 매출손익 비교표
+- `비교계산.ts`와 `ComparisonTable.tsx`를 더하고 누적 카드 바로 아래에 넣었다. 역할 확인은 조회 바로 앞(컴포넌트 안)에 두었다. 기존 성과·투입 계산은 바꾸지 않았다.
+- 전체 테스트 789개와 빌드 통과. 로컬 서버로 운영 자료를 읽기만 해서 대조했다. ERP 칸은 누적 카드와, 저장된 집계표 11달은 엑셀 월별 계와, 부가세 두 기는 '수정본' PDF와 같다. 다른 곳은 없었다.
+- 남은 일(사용자): 운영 배포, 직원 계정으로 표가 안 보이는지 확인, 입력 화면의 고치기·지우기 확인, 세 번째 칸이 바뀐 것을 사장님께 알리기.
