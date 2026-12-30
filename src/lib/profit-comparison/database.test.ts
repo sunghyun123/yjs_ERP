@@ -1,4 +1,4 @@
-// 손익비교_자료 마이그레이션을 실제 Postgres(PGlite)에 돌려 권한과 제약을 확인한다. 자료는 전부 지어낸 값이다.
+// 손익비교_자료·부가세_자료 마이그레이션을 실제 Postgres(PGlite)에 돌려 권한과 제약을 확인한다. 자료는 전부 지어낸 값이다.
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
@@ -23,8 +23,9 @@ beforeAll(async () => {
     grant usage on schema public,auth to authenticated,anon;`)
   await db.exec(migration('20260622090300_rls_admin_writes.sql'))
   await db.exec(migration('20261230090000_profit_comparison.sql'))
+  await db.exec(migration('20261230150000_vat_summary.sql'))
   // Supabase는 새 표에 기본 권한을 준다(PGlite엔 없음). 막는 일은 RLS가 한다.
-  await db.exec('grant select, insert, update, delete on public.손익비교_자료 to authenticated, anon;')
+  await db.exec('grant select, insert, update, delete on public.손익비교_자료, public.부가세_자료 to authenticated, anon;')
 }, 30000)
 afterAll(async () => { await db.close() })
 
@@ -108,4 +109,50 @@ it('마이그레이션을 다시 돌려도 자료·정책·트리거가 그대�
     expect((await db.query("select policyname from pg_policies where tablename='손익비교_자료'")).rows).toHaveLength(1)
     expect((await db.query("select tgname from pg_trigger where tgrelid='public.손익비교_자료'::regclass and not tgisinternal")).rows).toHaveLength(2)
   } finally { await db.exec('delete from public.손익비교_자료') }
+})
+
+const 부가세넣기 = (연도 = 2026, 기 = 2, 조회일 = '2026-12-10') =>
+  db.query('insert into public.부가세_자료(연도,기,매출,매입_세금계산서,매입_계산서,매입_카드,매입_현금영수증,조회일) values ($1,$2,1000,500,0,30,-4,$3) returning id', [연도, 기, 조회일])
+
+it('부가세 자료: 관리자는 넣고 고치고 지우고, 수정일과 기록이 남는다', async () => {
+  await asUser(관리자, async () => {
+    expect((await 부가세넣기()).rows).toHaveLength(1)
+    expect((await db.query("update public.부가세_자료 set 매출=2000, 수정일='2000-01-01' returning 매출::int n, 수정일 = now() 맞음")).rows).toEqual([{ n: 2000, 맞음: true }])
+    expect((await db.query('delete from public.부가세_자료 returning id')).rows).toHaveLength(1)
+    await db.exec('reset role')
+    expect((await db.query("select operation from public.audit_log where table_name='부가세_자료' order by id")).rows.map((r) => (r as { operation: string }).operation))
+      .toEqual(['INSERT', 'UPDATE', 'DELETE'])
+  })
+})
+
+it('부가세 자료: 관리자가 아니면 읽기·수정·삭제는 0행이고 넣기는 거절된다', async () => {
+  await 부가세넣기()
+  try {
+    for (const 누구 of [직원, null]) {
+      await asUser(누구, async () => {
+        for (const sql of ['select id from public.부가세_자료', 'update public.부가세_자료 set 매출=1 returning id', 'delete from public.부가세_자료 returning id'])
+          expect((await db.query(sql)).rows, sql).toEqual([])
+      })
+      await expect(asUser(누구, () => 부가세넣기(2026, 1))).rejects.toThrow(/row-level security/)
+    }
+  } finally { await db.exec('delete from public.부가세_자료') }
+})
+
+it.each<[string, () => Promise<unknown>]>([
+  ['같은 기 두 줄', async () => { await 부가세넣기(); await 부가세넣기() }],
+  ['3기', () => 부가세넣기(2026, 3)],
+  ['2025년', () => 부가세넣기(2025, 2)],
+  ['2기가 시작하기 전 조회일', () => 부가세넣기(2026, 2, '2026-06-30')],
+])('부가세 자료: %s은 거절한다', async (_, 하기) => {
+  await expect(asUser(관리자, 하기)).rejects.toThrow(/check constraint|unique constraint/)
+})
+
+it('부가세 마이그레이션을 다시 돌려도 자료·정책·트리거가 그대로다', async () => {
+  await 부가세넣기()
+  try {
+    await db.exec(migration('20261230150000_vat_summary.sql'))
+    expect((await db.query('select id from public.부가세_자료')).rows).toHaveLength(1)
+    expect((await db.query("select policyname from pg_policies where tablename='부가세_자료'")).rows).toHaveLength(1)
+    expect((await db.query("select tgname from pg_trigger where tgrelid='public.부가세_자료'::regclass and not tgisinternal")).rows).toHaveLength(2)
+  } finally { await db.exec('delete from public.부가세_자료') }
 })
