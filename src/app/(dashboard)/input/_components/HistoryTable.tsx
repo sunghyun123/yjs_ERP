@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { DateField } from '@/components/ui/date-field'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -41,12 +42,16 @@ import {
   외주칸보임,
   legacyRowTo상세,
   merge상세목록,
+  투입상세,
   상세목록ToLegacyUpdate,
   type 투입상세수량,
 } from '@/app/(dashboard)/_lib/calc'
 import { createClient } from '@/lib/supabase/client'
 import type { 공사단가Row, 투입실적Update } from '@/types/database'
 import type { 투입실적행 } from '../_types'
+import {
+  선택목록, 전체, 주야옵션, 준공옵션, 초기필터, 투입수량, 투입필터, 필터적용중, type 투입필터조건,
+} from '../_lib/filters'
 
 type 상세Map = Record<string, { 주간수량: number; 야간수량: number }>
 type 편집값 = { 상세: 상세Map; 외주1: number; 외주2: number; 기타재료비: number }
@@ -102,7 +107,7 @@ export function HistoryTable({
   const 투입구분목록 = useMemo(() => get동적투입구분목록(단가목록), [단가목록])
 
   const [data, setData] = useState<투입실적행[]>(initialData)
-  const [검색어, set검색어] = useState('')
+  const [필터, set필터] = useState<투입필터조건>(초기필터)
   const [selectedRow, setSelectedRow] = useState<투입실적행 | null>(null)
   const [editMode, setEditMode] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState(false)
@@ -194,14 +199,22 @@ export function HistoryTable({
     navigate(df, dt)
   }
 
-  const filteredData = useMemo(() => {
-    if (!검색어.trim()) return data
-    const q = 검색어.toLowerCase()
-    return data.filter((row) =>
-      (row.수주?.공사명 ?? '').toLowerCase().includes(q) ||
-      (row.수주?.지중no ?? '').toLowerCase().includes(q),
-    )
-  }, [data, 검색어])
+  // 어느 필터든 바뀌면 첫 쪽으로 — 뒤쪽에 머문 채 결과가 줄어 빈 화면이 되는 것을 막는다
+  function 필터변경<K extends keyof 투입필터조건>(key: K, value: 투입필터조건[K]) {
+    set필터((p) => ({ ...p, [key]: value }))
+    setPagination((p) => ({ ...p, pageIndex: 0 }))
+  }
+
+  const filteredData = useMemo(() => 투입필터(data, 필터), [data, 필터])
+  const 필터중 = 필터적용중(필터)
+  const 드롭다운들 = useMemo(() => [
+    ...(['공사구분', '원청사', '공사담당'] as const).map((축) => ({ 축, 옵션: 선택목록(data, 축, 필터[축]) })),
+    { 축: '투입구분' as const, 옵션: [전체, ...투입구분목록] },
+  ], [data, 필터, 투입구분목록])
+  const 고른수량 = useMemo(() => 필터.투입구분 === 전체 ? null : filteredData.reduce((합, row) => {
+    const q = 투입수량(투입상세(row), 필터.투입구분)
+    return { 주간: 합.주간 + q.주간, 야간: 합.야간 + q.야간 }
+  }, { 주간: 0, 야간: 0 }), [filteredData, 필터.투입구분])
 
   const 현재상세목록 = selectedRow
     ? editMode && 편집
@@ -400,7 +413,8 @@ export function HistoryTable({
         </div>
       )}
 
-      <div className="bg-white rounded-xl shadow-sm px-4 py-3 mb-3 flex flex-wrap items-center gap-3">
+      <div className="bg-white rounded-xl shadow-sm px-4 py-3 mb-3 space-y-2.5">
+        <div className="flex flex-wrap items-center gap-3">
         <Button variant="outline" size="icon-sm" onClick={prevMonth} title="이전달">
           <ChevronLeft className="size-4" />
           <span className="sr-only">이전달</span>
@@ -416,21 +430,75 @@ export function HistoryTable({
           <ChevronRight className="size-4" />
           <span className="sr-only">다음달</span>
         </Button>
+        <Button variant="outline" size="sm" className="h-8" onClick={() => navigate(`${date_from.slice(0, 4)}-01-01`, `${date_from.slice(0, 4)}-12-31`)}>
+          {date_from.slice(0, 4)}년 전체
+        </Button>
         <div className="relative min-w-44 max-w-sm flex-1">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-gray-400 pointer-events-none" />
           <Input
             className="h-8 pl-8 text-sm"
             placeholder="지중No 또는 공사명으로 검색..."
-            value={검색어}
-            onChange={(e) => {
-              set검색어(e.target.value)
-              setPagination((p) => ({ ...p, pageIndex: 0 }))
-            }}
+            value={필터.검색어}
+            onChange={(e) => 필터변경('검색어', e.target.value)}
           />
         </div>
         <span className="ml-auto text-sm text-gray-500 tabular-nums shrink-0">
           {total.toLocaleString('ko-KR')}건
         </span>
+        </div>
+
+        {/* 아랫줄: 공사 조건과 투입 조건. 조회 기간 안에서 거른다 */}
+        <div className="flex flex-wrap items-center gap-3">
+          {드롭다운들.map(({ 축, 옵션 }) => (
+            <Select key={축} value={필터[축]} onValueChange={(v) => 필터변경(축, v)}>
+              <SelectTrigger className="h-8 w-36 text-sm" aria-label={축}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {옵션.map((v) => <SelectItem key={v} value={v}>{v === 전체 ? `${축} 전체` : v}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          ))}
+          <div className="flex items-center rounded-lg border border-gray-200 divide-x divide-gray-200 overflow-hidden">
+            {주야옵션.map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={필터.주야 === v}
+                className={cn('px-3 h-8 text-sm transition-colors whitespace-nowrap', 필터.주야 === v ? 'bg-[#1e2d5a] text-white font-medium' : 'bg-white text-gray-600 hover:bg-gray-50')}
+                onClick={() => 필터변경('주야', v)}
+              >
+                {v === '전체' ? '주야 전체' : v}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center rounded-lg border border-gray-200 divide-x divide-gray-200 overflow-hidden">
+            {준공옵션.map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={필터.준공 === v}
+                className={cn('px-3 h-8 text-sm transition-colors whitespace-nowrap', 필터.준공 === v ? 'bg-[#1e2d5a] text-white font-medium' : 'bg-white text-gray-600 hover:bg-gray-50')}
+                onClick={() => 필터변경('준공', v)}
+              >
+                {v === '전체' ? '준공 전체' : v}
+              </button>
+            ))}
+          </div>
+          {필터중 && (
+            <Button variant="ghost" size="sm" className="h-8 gap-1 text-gray-500" onClick={() => { set필터(초기필터); setPagination((p) => ({ ...p, pageIndex: 0 })) }}>
+              <X className="size-3.5" />필터 지우기
+            </Button>
+          )}
+        </div>
+        {고른수량 && (
+          <p className="text-xs text-gray-500 tabular-nums">
+            {필터.투입구분} 수량 합계:{필터.주야 !== '야간' && ` 주간 ${고른수량.주간.toLocaleString('ko-KR')}`}{필터.주야 === '전체' && ' ·'}{필터.주야 !== '주간' && ` 야간 ${고른수량.야간.toLocaleString('ko-KR')}`}
+          </p>
+        )}
+        {(필터.투입구분 !== 전체 || 필터.주야 !== '전체') && (
+          <p className="text-xs text-gray-500">아래 금액은 해당 기록의 전체 금액입니다(고른 투입구분·주야만의 금액이 아님)</p>
+        )}
       </div>
 
       {date_to >= 계산서기준일 && (
@@ -453,8 +521,8 @@ export function HistoryTable({
             {table.getRowModel().rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={columns.length} className="h-32 text-center text-sm text-gray-400">
-                  {검색어
-                    ? `"${검색어}"에 해당하는 실적이 없습니다.`
+                  {필터중 && data.length > 0
+                    ? '조건에 맞는 실적이 없습니다.'
                     : `${date_from === date_to ? date_from : `${date_from} ~ ${date_to}`} 투입실적이 없습니다.`}
                 </TableCell>
               </TableRow>
@@ -475,7 +543,7 @@ export function HistoryTable({
               <TableRow className="bg-gray-50/80 hover:bg-gray-50/80 border-t border-gray-200">
                 <TableCell colSpan={2} className="px-3 py-2.5 text-sm font-bold text-gray-600">
                   합계 ({total.toLocaleString('ko-KR')}건)
-                  {검색어.trim() && data.length !== total && (
+                  {필터중 && data.length !== total && (
                     <span className="font-normal text-gray-400 ml-1">/ 전체 {data.length.toLocaleString('ko-KR')}건</span>
                   )}
                 </TableCell>
