@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import type { 공사단가Row } from '@/types/database'
 import { InputForm } from './_components/InputForm'
 import { HistoryTable } from './_components/HistoryTable'
@@ -30,13 +31,14 @@ export default async function Page({
 
   const supabase = await createClient()
 
-  const [단가결과, 이력결과] = await Promise.all([
+  const [단가결과, 이력행] = await Promise.all([
     supabase
       .from('공사단가')
       .select()
       .order('적용시작일', { ascending: false }),
     tab === 'history'
-      ? supabase
+      // 한 해치를 걸러 보면 1000행에서 조용히 잘릴 수 있어 끝까지 읽는다. 실패하면 0건이 아니라 오류 화면(error.tsx)
+      ? fetchAllRows('투입실적', (from, to) => supabase
       .from('투입실적')
       .select(`
         id, 투입일, 수주_id,
@@ -48,16 +50,18 @@ export default async function Page({
         재료비인_주, 재료비인_야, 접속_주, 접속_야,
         외주1, 외주2, 기타재료비,
         생성자, 생성일, 수정자, 수정일,
-        수주!수주_id(지중no, 공사명),
+        수주!수주_id(지중no, 공사명, 공사구분, 공사담당, 준공여부, 원청사:거래처!원청사_id(거래처명)),
         투입실적상세(투입구분, 주간수량, 야간수량)
       `)
       .gte('투입일', date_from)
       .lte('투입일', date_to)
       .order('투입일', { ascending: false })
-      : Promise.resolve({ data: [] }),
+      .order('id', { ascending: false })
+      .range(from, to))
+      : Promise.resolve([]),
   ])
   const 단가목록 = (단가결과.data ?? []) as 공사단가Row[]
-  const 투입실적목록 = (이력결과.data ?? []) as unknown as 투입실적행[]
+  const 투입실적목록 = 이력행 as unknown as 투입실적행[]
 
   const historyHref = `/input?tab=history&date_from=${date_from}&date_to=${date_to}`
 

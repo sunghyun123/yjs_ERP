@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
+import { Popover } from 'radix-ui'
 import { ExternalLink, Loader2, Pencil, Save, X } from 'lucide-react'
 import { calc하도적용금액 } from '../../orders/_lib/completion'
 import type { 투입실적With상세 } from '../../_lib/calc'
@@ -17,9 +18,10 @@ import {
   save카드, 저장실패메시지, 정리,
   type 카드글, type 수주담당, type 시공행,
 } from '@/lib/construction-card/card'
-import { format천원, sum천원 } from '@/lib/format'
+import { formatKRW, format천원, sum천원 } from '@/lib/format'
 import { fetchAllRows } from '@/lib/supabase/fetch-all'
 import { 이력별손익, type 손익칸, type 투입금액 } from '@/lib/construction-card/이력별손익'
+import { 투입내역 } from '@/lib/construction-card/투입내역'
 import type { 공사단가Row, 공사이력카드Row } from '@/types/database'
 import { 준공Badge } from './준공Badge'
 import { 보여줄Gem링크 } from '@/lib/construction-card/gem'
@@ -143,7 +145,8 @@ async function gem링크읽기(): Promise<string | null> {
   return 보여줄Gem링크(data?.gem_링크)
 }
 
-type 투입결과 = { ok: true; 목록: 투입금액[]; 자재외주원: number; 자재외주출처: '계산서' | '손 입력' } | { ok: false }
+type 투입기록 = 투입금액 & { 내역: string[] }
+type 투입결과 = { ok: true; 목록: 투입기록[]; 자재외주: 투입기록[]; 자재외주원: number; 자재외주출처: '계산서' | '손 입력' } | { ok: false }
 
 // 투입도 카드 본문과 따로 읽고 따로 실패한다. Gem 링크와 달리 실패를 화면에 적는다 —
 // 0원이나 빈칸으로 두면 돈이 안 든 공사처럼 보여 이익이 커 보인다. 단가 0행도 전부 0원으로 계산되므로 실패로 본다.
@@ -161,13 +164,18 @@ async function 투입읽기(수주Id: number): Promise<투입결과> {
     ])
     if (단가행.length === 0) throw new Error('공사단가가 0행입니다')
     const 행 = 자재외주.행.filter((r) => r.수주_id === 수주Id)
-    const 투입들 = 투입모으기({
-      투입실적: 투입행 as unknown as 투입실적With상세[], 단가목록: 단가행 as unknown as 공사단가Row[], 자재외주: { 행 },
-    })
+    const 단가목록 = 단가행 as unknown as 공사단가Row[]
+    // 투입모으기는 어느 기록에서 온 금액인지 돌려주지 않는다 → 내역을 붙이려고 기록 하나씩 넣는다
+    const 목록 = (투입행 as unknown as 투입실적With상세[]).flatMap((r) =>
+      투입모으기({ 투입실적: [r], 단가목록, 자재외주: { 행: [] } })
+        .map((t): 투입기록 => ({ 투입일: t.날짜, 금액: t.금액, 내역: 투입내역(r) })))
+    const 자재외주기록 = 투입모으기({ 투입실적: [], 단가목록, 자재외주: { 행 } })
+      .map((t): 투입기록 => ({ 투입일: t.날짜, 금액: t.금액, 내역: [] }))
     return {
       ok: true,
-      목록: 투입들.filter((r) => r.종류 === '투입실적').map((r) => ({ 투입일: r.날짜, 금액: r.금액 })),
-      자재외주원: 투입들.filter((r) => r.종류 === '자재외주').reduce((s, r) => s + r.금액, 0),
+      목록,
+      자재외주: 자재외주기록,
+      자재외주원: 자재외주기록.reduce((s, r) => s + r.금액, 0),
       자재외주출처: 행[0]?.출처 === '손입력' ? '손 입력' : '계산서', // 공사마다 한쪽만 온다
     }
   } catch (error) {
@@ -176,13 +184,69 @@ async function 투입읽기(수주Id: number): Promise<투입결과> {
   }
 }
 
+/**
+ * 투입 금액을 누르면 뜨는 말풍선(2026-12-30). 그 금액을 이루는 기록을 날짜순으로 보인다.
+ * 표는 천원이지만 여기는 원으로 적는다 — 천원으로 반올림하면 기록을 더한 값이 표의 금액과 어긋나 보인다.
+ */
+function 투입말풍선({ 제목, 기록, 안내, children }: { 제목: string; 기록: 투입기록[]; 안내: string; children: React.ReactNode }) {
+  const 보일기록 = 기록.filter((r) => r.금액 !== 0 || r.내역.length > 0).sort((a, b) => (a.투입일 < b.투입일 ? -1 : a.투입일 > b.투입일 ? 1 : 0))
+  return (
+    <Popover.Root>
+      <Popover.Trigger asChild>
+        <button
+          type="button" aria-label={`${제목} 기록 보기`}
+          className="tabular-nums underline decoration-dotted decoration-gray-400 underline-offset-2 hover:text-[#3d5af1] hover:decoration-[#3d5af1]"
+        >
+          {children}
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        {/* 시트(좁은 화면) 안에서 열리면 Dialog의 스크롤 잠금이 휠·터치를 막는다 → 위로 전파하지 않는다 */}
+        <Popover.Content
+          side="bottom" align="end" sideOffset={4} collisionPadding={12}
+          onWheel={(e) => e.stopPropagation()} onTouchMove={(e) => e.stopPropagation()}
+          className="z-50 flex w-80 max-w-[calc(100vw-1.5rem)] max-h-[min(24rem,var(--radix-popover-content-available-height))] flex-col rounded-lg border border-gray-200 bg-white text-sm shadow-xl outline-none"
+        >
+          <div className="flex items-baseline justify-between gap-3 border-b border-gray-100 px-3 py-2">
+            <p className="font-semibold text-gray-900">{제목}</p>
+            <p className="shrink-0 text-xs text-gray-400">{보일기록.length}건</p>
+          </div>
+          <ul className="min-h-0 flex-1 divide-y divide-gray-100 overflow-y-auto overscroll-contain px-3">
+            {보일기록.map((r, i) => (
+              <li key={i} className="py-1.5">
+                <div className="flex justify-between gap-3 tabular-nums">
+                  <span className="text-gray-500">{짧은날짜(r.투입일)}</span>
+                  <span className="text-gray-800">{formatKRW(r.금액)}</span>
+                </div>
+                {r.내역.length > 0 && <p className="text-xs leading-5 text-gray-500">{r.내역.join(', ')}</p>}
+              </li>
+            ))}
+          </ul>
+          <div className="border-t border-gray-200 px-3 py-2">
+            <div className="flex justify-between gap-3 font-semibold tabular-nums text-gray-900">
+              <span>합계</span><span>{formatKRW(기록.reduce((s, r) => s + r.금액, 0))}</span>
+            </div>
+            <p className="mt-0.5 text-[11px] text-gray-400">{안내}</p>
+          </div>
+          <Popover.Arrow className="fill-white stroke-gray-200" />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  )
+}
+const 투입안내 = '일반관리비 6% 포함'
+
 /** 투입·손익 두 칸. 칸이 null이면 아직 모르는 값이라 0이 아니라 대체 글자를 찍는다. */
-function 투입손익칸({ 칸, 대체 }: { 칸: Pick<손익칸, '투입' | '손익' | '투입0원'> | null; 대체: string }) {
+function 투입손익칸({ 칸, 대체, 말풍선 }: {
+  칸: Pick<손익칸, '투입' | '손익' | '투입0원'> | null; 대체: string; 말풍선?: { 제목: string; 기록: 투입기록[]; 안내: string }
+}) {
   const 회색 = 칸 == null || 칸.투입0원
   return (
     <>
       <td className={`${숫자칸} ${회색 ? 'text-gray-400' : 'text-gray-600'}`}>
-        {칸 == null ? 대체 : 칸.투입0원 ? '—' : 칸.투입.toLocaleString('ko-KR')}
+        {칸 == null ? 대체 : 칸.투입0원 ? '—' : 말풍선
+          ? <투입말풍선 {...말풍선}>{칸.투입.toLocaleString('ko-KR')}</투입말풍선>
+          : 칸.투입.toLocaleString('ko-KR')}
       </td>
       <td className={`${숫자칸} ${회색 ? 'text-gray-400' : 칸.손익 < 0 ? 'text-red-600' : 'text-gray-800'}`}>
         {칸 == null ? 대체 : 칸.손익.toLocaleString('ko-KR')}
@@ -217,7 +281,7 @@ function 공사시행표({ 시공, 투입 }: { 시공: 시공행[]; 투입: 투�
               <tr>
                 <td colSpan={2} className="py-1 text-gray-500">이력 입력 전 투입</td>
                 <td className={`${숫자칸} text-gray-400`}>—</td>
-                <투입손익칸 칸={손익.남은투입} 대체={대체} />
+                <투입손익칸 칸={손익.남은투입} 대체={대체} 말풍선={{ 제목: '이력 입력 전 투입', 기록: 손익.남은투입들, 안내: 투입안내 }} />
               </tr>
             )}
             {행들.map(({ 이력, 칸 }) => (
@@ -226,7 +290,10 @@ function 공사시행표({ 시공, 투입 }: { 시공: 시공행[]; 투입: 투�
                   <td className="py-1 pr-2 tabular-nums whitespace-nowrap text-gray-500">{짧은날짜(이력.작업일자)}</td>
                   <td className="py-1 text-gray-800 [overflow-wrap:anywhere]"><span className="max-sm:hidden">{정리(이력.작업내용)}</span></td>
                   <td className={`${숫자칸} text-gray-600`}>{format천원(이력.성과금액)}</td>
-                  <투입손익칸 칸={칸} 대체={대체} />
+                  <투입손익칸
+                    칸={칸} 대체={대체}
+                    말풍선={칸 ? { 제목: `${짧은날짜(이력.작업일자)} 이력의 투입`, 기록: 칸.투입들, 안내: 투입안내 } : undefined}
+                  />
                 </tr>
                 {/* 휴대폰 폭에서는 숫자 세 칸이 자리를 다 써 작업내용이 한 글자씩 꺾인다 → 아랫줄로 내린다 */}
                 {정리(이력.작업내용) && (
@@ -240,7 +307,7 @@ function 공사시행표({ 시공, 투입 }: { 시공: 시공행[]; 투입: 투�
               <tr className="border-t border-gray-100">
                 <td colSpan={2} className="py-1 text-gray-500">자재·외주({투입.자재외주출처})</td>
                 <td className={`${숫자칸} text-gray-400`}>—</td>
-                <투입손익칸 칸={손익.자재외주} 대체={대체} />
+                <투입손익칸 칸={손익.자재외주} 대체={대체} 말풍선={{ 제목: `자재·외주(${투입.자재외주출처})`, 기록: 투입.자재외주, 안내: '같은 날짜는 한 줄로 더한 금액' }} />
               </tr>
             )}
           </tbody>
