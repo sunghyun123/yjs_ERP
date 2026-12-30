@@ -2,7 +2,9 @@ import { createClient } from '@/lib/supabase/server'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatEok } from '@/lib/format'
 import { partsKST, todayKST } from '@/lib/kst'
+import { ERP끝날 } from '@/lib/profit-comparison/비교계산'
 import { YearSelector } from './_components/YearSelector'
+import { ComparisonTable } from './_components/ComparisonTable'
 import { CollapsibleChart } from './_components/CollapsibleChart'
 import { ExcelExportButton } from './_components/ExcelExportButton'
 import { PivotProjectTable } from './_components/PivotProjectTable'
@@ -31,6 +33,16 @@ export default async function SalesPage({
   const { pivotData, monthly } = aggregate공사별손익(재료, year)
 
   const 계산서표시 = 계산서표시만들기(year, 재료.자재외주.업로드, todayKST().slice(0, 7))
+
+  const erp끝날 = ERP끝날(
+    [
+      ...재료.공사이력전체.map((r) => r.작업일자),
+      ...재료.투입실적.map((r) => r.투입일),
+      ...재료.자재외주.행.map((r) => r.날짜),
+    ],
+    year,
+    todayKST(),
+  )
 
   // 연간 합계
   const 총성과 = monthly.reduce((sum, m) => sum + m.성과, 0)
@@ -84,6 +96,9 @@ export default async function SalesPage({
           </p>
         </div>
       </div>
+
+      {/* 관리자에게만 보인다. 역할 확인과 조회는 컴포넌트 안에서 한다 */}
+      <ComparisonTable year={year} monthly={monthly} erp끝날={erp끝날} />
 
       {/* 차트 (테이블 위) */}
       <CollapsibleChart
