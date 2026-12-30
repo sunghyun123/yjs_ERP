@@ -678,10 +678,17 @@ export type Database = {
         Relationships: []
       }
       손익비교_자료: {
-        // 관리자만 읽는다. 달은 늘 1일('YYYY-MM-01'), 금액은 모두 원. null은 '아직 모름'이고 0원과 다르다.
+        // 관리자만 읽는다. 달은 늘 1일('YYYY-MM-01'), 금액은 모두 원. null은 '아직 모름'이고 0원과 다르다. 계산서_* 두 칸은 더 쓰지 않는다(부가세_자료로 대체).
         Row: { id: number; 달: string; 집계표_매출: number | null; 집계표_비용: number | null; 계산서_매출: number | null; 계산서_기준일: string | null; 생성일: string; 수정일: string }
         Insert: { 달: string; 집계표_매출?: number | null; 집계표_비용?: number | null; 계산서_매출?: number | null; 계산서_기준일?: string | null }
         Update: { 달?: string; 집계표_매출?: number | null; 집계표_비용?: number | null; 계산서_매출?: number | null; 계산서_기준일?: string | null }
+        Relationships: []
+      }
+      부가세_자료: {
+        // 관리자만 읽는다. 홈택스 부가세 신고자료의 기별 합계. 금액은 모두 원, 부가세 뺀 공급가액.
+        Row: { id: number; 연도: number; 기: number; 매출: number; 매입_세금계산서: number; 매입_계산서: number; 매입_카드: number; 매입_현금영수증: number; 조회일: string; 생성일: string; 수정일: string }
+        Insert: { 연도: number; 기: number; 매출: number; 매입_세금계산서: number; 매입_계산서: number; 매입_카드: number; 매입_현금영수증: number; 조회일: string }
+        Update: { 연도?: number; 기?: number; 매출?: number; 매입_세금계산서?: number; 매입_계산서?: number; 매입_카드?: number; 매입_현금영수증?: number; 조회일?: string }
         Relationships: []
       }
     }
@@ -757,6 +764,7 @@ export type 매입계산서_배정Row = Database['public']['Tables']['매입계�
 export type 매입거래처_규칙Row = Database['public']['Tables']['매입거래처_규칙']['Row']
 export type 월급여Row = Database['public']['Tables']['월급여']['Row']
 export type 손익비교_자료Row = Database['public']['Tables']['손익비교_자료']['Row']
+export type 부가세_자료Row = Database['public']['Tables']['부가세_자료']['Row']
 export type 자재_드럼Insert     = Database['public']['Tables']['자재_드럼']['Insert']
 export type 자재_드럼기록Insert = Database['public']['Tables']['자재_드럼기록']['Insert']
 export type 자재_품목기록Insert = Database['public']['Tables']['자재_품목기록']['Insert']
