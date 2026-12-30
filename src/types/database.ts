@@ -677,6 +677,13 @@ export type Database = {
         Update: { 근무월?: string; 급여총액?: number; 급여인원?: number; 메모?: string }
         Relationships: []
       }
+      손익비교_자료: {
+        // 관리자만 읽는다. 달은 늘 1일('YYYY-MM-01'), 금액은 모두 원. null은 '아직 모름'이고 0원과 다르다.
+        Row: { id: number; 달: string; 집계표_매출: number | null; 집계표_비용: number | null; 계산서_매출: number | null; 계산서_기준일: string | null; 생성일: string; 수정일: string }
+        Insert: { 달: string; 집계표_매출?: number | null; 집계표_비용?: number | null; 계산서_매출?: number | null; 계산서_기준일?: string | null }
+        Update: { 달?: string; 집계표_매출?: number | null; 집계표_비용?: number | null; 계산서_매출?: number | null; 계산서_기준일?: string | null }
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: EquipmentFunctions & {
@@ -749,6 +756,7 @@ export type 매입계산서_업로드Row = Database['public']['Tables']['매입�
 export type 매입계산서_배정Row = Database['public']['Tables']['매입계산서_배정']['Row']
 export type 매입거래처_규칙Row = Database['public']['Tables']['매입거래처_규칙']['Row']
 export type 월급여Row = Database['public']['Tables']['월급여']['Row']
+export type 손익비교_자료Row = Database['public']['Tables']['손익비교_자료']['Row']
 export type 자재_드럼Insert     = Database['public']['Tables']['자재_드럼']['Insert']
 export type 자재_드럼기록Insert = Database['public']['Tables']['자재_드럼기록']['Insert']
 export type 자재_품목기록Insert = Database['public']['Tables']['자재_품목기록']['Insert']

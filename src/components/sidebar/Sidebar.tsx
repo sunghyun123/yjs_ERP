@@ -45,6 +45,7 @@ const adminNav = [
   { href: '/admin/rates', label: '공사단가 관리' },
   { href: '/admin/purchases', label: '매입 계산서' },
   { href: '/admin/payroll', label: '월급여' },
+  { href: '/admin/comparison', label: '손익 비교 자료' },
   { href: '/admin/gongmu', label: '공무담당자 관리' },
   { href: '/admin/sites', label: '공사현장 관리' },
   { href: '/admin/card-settings', label: '공사이력카드 설정' },
