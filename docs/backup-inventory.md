@@ -12,7 +12,6 @@ data in Excel source files, so public artifacts must be anonymized or aggregated
 | --- | --- | --- | --- | --- |
 | Private source | `backups/private/`, local root Excel files, `.env.local` | Ignore; do not commit | Raw ERP Excel exports, Supabase dumps, service-role driven migration logs, row-level failure reports | Never |
 | Reproducible evidence | `backups/reproducible/`, `scripts/`, `supabase/`, validation docs | Commit only non-secret process and templates | Migration scripts, schema notes, aggregate checks, workbook metadata without row values | Internal/demo-safe after review |
-| Portfolio evidence | `backups/portfolio/`, `docs/portfolio-case-study.md` | Commit only anonymized material | Case study, synthetic samples, masked screenshots, aggregate metrics | Yes, after manual review |
 
 ## Current Source Inventory
 
@@ -58,11 +57,6 @@ backups/
     generated/
       workbook-inventory.generated.json
       validation-summary.generated.md
-  portfolio/
-    README.md
-    generated/
-      anonymized-dashboard.png
-      synthetic-sample-data.json
 ```
 
 Only README/process files are intended for git. Generated folders are ignored by
