@@ -1,7 +1,6 @@
 // src/app/(dashboard)/gongmu/_components/ActualsSheet.tsx
 'use client'
 
-import Link from 'next/link'
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from '@/components/ui/sheet'
@@ -125,14 +124,6 @@ export function ActualsSheet({
                 ))}
               </ul>
             </section>
-          )}
-          {묶음?.종류 === '담당' && 묶음.담당공무_id != null && (
-            <Link
-              href={`/gongmu/${묶음.담당공무_id}?month=${월}`}
-              className="block text-xs text-gray-400 hover:text-gray-600 pt-2"
-            >
-              주간 보고서 직접 작성(구 양식) →
-            </Link>
           )}
         </div>
       </SheetContent>

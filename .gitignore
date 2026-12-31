@@ -50,8 +50,7 @@ yarn-error.log*
 !/backups/private/README.md
 /backups/reproducible/generated/*
 !/backups/reproducible/generated/.gitkeep
-/backups/portfolio/generated/*
-!/backups/portfolio/generated/.gitkeep
+/backups/portfolio/
 /docs/*.generated.json
 
 # vercel

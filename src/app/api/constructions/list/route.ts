@@ -4,7 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import type { 수주Row } from '@/types/database'
 
 // 대시보드 공사명 자동완성용 읽기 전용 프로듀서.
-// kpi/monthly-performance·materials/summary와 같은 계약(같은 호스트·같은 DASHBOARD_API_KEY).
+// kpi/monthly-performance와 같은 계약(같은 호스트·같은 DASHBOARD_API_KEY).
 export async function GET(req: NextRequest) {
   const apiKey = process.env.DASHBOARD_API_KEY
   if (!apiKey) {

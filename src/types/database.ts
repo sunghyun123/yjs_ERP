@@ -438,27 +438,6 @@ export type Database = {
         }
         Relationships: []
       }
-      계획금액: {
-        Row: {
-          년월: string       // 'YYYY-MM' 형식, PK
-          금액: number
-          입력자: string | null
-          생성일: string
-        }
-        Insert: {
-          년월: string
-          금액: number
-          입력자?: string | null
-          생성일?: string
-        }
-        Update: {
-          년월?: string
-          금액?: number
-          입력자?: string | null
-          생성일?: string
-        }
-        Relationships: []
-      }
       dashboard_공사: {
         Row: {
           id: number
@@ -712,7 +691,6 @@ export type 공사이력Row    = Database['public']['Tables']['공사이력']['R
 export type 투입실적Row    = Database['public']['Tables']['투입실적']['Row']
 export type 투입실적상세Row = Database['public']['Tables']['투입실적상세']['Row']
 export type 시스템설정Row  = Database['public']['Tables']['시스템설정']['Row']
-export type 계획금액Row    = Database['public']['Tables']['계획금액']['Row']
 export type 공사현장Row    = Database['public']['Tables']['공사현장']['Row']
 export type dashboard_공사Row = Database['public']['Tables']['dashboard_공사']['Row']
 export type whitelistRow = Database['public']['Tables']['whitelist']['Row']
