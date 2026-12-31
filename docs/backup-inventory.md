@@ -35,7 +35,7 @@ headers only. Do not paste row values into public docs.
 
 | Asset | Purpose | Public-safe? | Notes |
 | --- | --- | --- | --- |
-| `scripts/migrate-*.ts` | Imports Excel source data to Supabase tables | Partially | **2026-08-04 아카이브(전 줄 주석처리, 실행 불가).** 이관은 끝났고 원본 엑셀도 레포에 없다. 이관 방식의 근거로만 보관 |
+| `scripts/migrate-*.ts` | Imports Excel source data to Supabase tables | Partially | **2026-08-04 아카이브(전 줄 주석처리, 실행 불가).** 이관은 끝났고 원본 엑셀도 레포에 없다. 2026-12-31 삭제(이관 방식이 필요하면 커밋 `b297028`에서 꺼냄) |
 | `scripts/failed_rows.json` | Migration failure diagnostics | No | Treat as private row-level evidence |
 | `supabase/*.sql` | Whitelist/auth support schema | Partially | Review for table names and policies; never include real whitelist values |
 | `.env.local` | Runtime secrets | No | Must never be committed or copied into evidence folders |
